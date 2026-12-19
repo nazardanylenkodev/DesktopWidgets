@@ -23,6 +23,17 @@ Focused on minimal resource usage, simple widget grouping inside containers, and
 - [ ] `MediaPlayer` — track info and controls via Windows SMTC[cite: 1].
 - [ ] Dedicated `Widgets.Platform` module for extended Win32 Interop and `DesktopOcclusionDetector`[cite: 1].
 
+##Requirements & Running
+
+Windows 10/11 (x64)
+
+.NET 8 SDK
+
+git clone [https://github.com/](https://github.com/)nazardanylenkodev/DesktopWidgets.git
+cd DesktopWidgets
+dotnet build .\Widgets.sln
+dotnet run --project .\Widgets.Shell\Widgets.Shell.csproj
+
 ## Solution Structure
 ```text
 DesktopWidgets/
@@ -34,13 +45,3 @@ DesktopWidgets/
     ├── Tray/              # TrayIconController
     └── Widgets/           # Clock, Notes, Persistence (LayoutStore)
 
-Requirements & Running
-
-Windows 10/11 (x64)
-
-.NET 8 SDK
-
-git clone [https://github.com/](https://github.com/)nazardanylenkodev/DesktopWidgets.git
-cd DesktopWidgets
-dotnet build .\Widgets.sln
-dotnet run --project .\Widgets.Shell\Widgets.Shell.csproj
