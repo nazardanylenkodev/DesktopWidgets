@@ -82,4 +82,4 @@ dotnet run --project .\Widgets.Shell\Widgets.Shell.csproj -c Release
 
 ## License
 
-MIT — replace or remove this section if you prefer a different license.
+MIT 
