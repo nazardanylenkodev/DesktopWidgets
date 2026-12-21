@@ -6,15 +6,51 @@
         Background="Transparent"
         ShowInTaskbar="False"
         Topmost="False"
-        ResizeMode="NoResize"
-        Width="260"
-        Height="140"
+        ResizeMode="CanResize"
+        MinWidth="180"
+        MinHeight="80"
         MouseLeftButtonDown="OnDragMove">
-	<Border x:Name="CardBorder" CornerRadius="16" Padding="16">
+	<Border x:Name="CardBorder"
+            CornerRadius="16"
+            Padding="14"
+            BorderThickness="1"
+            SnapsToDevicePixels="True">
 		<Border.Background>
 			<SolidColorBrush x:Name="BackgroundBrush" Color="#1E1E24" Opacity="0.72" />
 		</Border.Background>
-		<StackPanel x:Name="WidgetHostPanel"
-                    Orientation="Vertical" />
+		<Border.BorderBrush>
+			<LinearGradientBrush x:Name="GlassBorderBrush" StartPoint="0,0" EndPoint="1,1">
+				<GradientStop Color="#44FFFFFF" Offset="0" />
+				<GradientStop Color="#12FFFFFF" Offset="0.55" />
+				<GradientStop Color="#30FFFFFF" Offset="1" />
+			</LinearGradientBrush>
+		</Border.BorderBrush>
+
+		<Grid x:Name="ContentLayer">
+			<ContentPresenter x:Name="WidgetHostContent" />
+
+			<!-- Легкий ручний хендл ресайзу у правому нижньому куті -->
+			<Thumb x:Name="ResizeGripThumb"
+                   Width="14"
+                   Height="14"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Bottom"
+                   Margin="0,0,-8,-8"
+                   Cursor="SizeNWSE"
+                   Opacity="0.45"
+                   DragDelta="OnResizeGripDelta"
+                   DragStarted="OnResizeStarted">
+				<Thumb.Template>
+					<ControlTemplate TargetType="Thumb">
+						<Grid Background="Transparent">
+							<Path Data="M 4 12 L 12 4 M 8 12 L 12 8"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
+                                  StrokeThickness="1.5"
+                                  Opacity="0.75" />
+						</Grid>
+					</ControlTemplate>
+				</Thumb.Template>
+			</Thumb>
+		</Grid>
 	</Border>
 </Window>

@@ -9,7 +9,8 @@ public sealed record WidgetGroupLayout(
     ThemeConfig Theme,
     string Orientation = "Vertical",
     double Spacing = 12,
-    IReadOnlyList<WidgetInstanceConfig>? Widgets = null);
+    IReadOnlyList<WidgetInstanceConfig>? Widgets = null,
+    bool IsVisible = true);
 
 public sealed record ShellLayoutState(
     IReadOnlyList<WidgetGroupLayout> Groups)
@@ -68,6 +69,42 @@ public sealed record ShellLayoutState(
                     BackdropMode: "None"),
                 Orientation: "Vertical",
                 Spacing: 12,
-                Widgets: [new WidgetInstanceConfig("todo-1", "todo")])
+                Widgets: [new WidgetInstanceConfig("todo-1", "todo")]),
+
+            new WidgetGroupLayout(
+                Id: "media-group",
+                Left: 316,
+                Top: 312,
+                Width: 280,
+                Height: 185,
+                Theme: new ThemeConfig(
+                    Name: "Dark Glass",
+                    BackgroundHex: "#1E1E24",
+                    AccentHex: "#7C5CFF",
+                    TextPrimaryHex: "#F4F4F8",
+                    BackgroundOpacity: 0.72,
+                    CornerRadius: 16,
+                    BackdropMode: "None"),
+                Orientation: "Vertical",
+                Spacing: 12,
+                Widgets: [new WidgetInstanceConfig("media-1", "media")]),
+
+            new WidgetGroupLayout(
+                Id: "photo-group",
+                Left: 620,
+                Top: 32,
+                Width: 280,
+                Height: 210,
+                Theme: new ThemeConfig(
+                    Name: "Dark Glass",
+                    BackgroundHex: "#1E1E24",
+                    AccentHex: "#7C5CFF",
+                    TextPrimaryHex: "#F4F4F8",
+                    BackgroundOpacity: 0.72,
+                    CornerRadius: 16,
+                    BackdropMode: "None"),
+                Orientation: "Vertical",
+                Spacing: 12,
+                Widgets: [new WidgetInstanceConfig("photo-1", "photo")])
         ]);
 }

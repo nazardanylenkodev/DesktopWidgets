@@ -7,7 +7,8 @@ public sealed record ThemeConfig(
     string TextPrimaryHex,
     double BackgroundOpacity,
     double CornerRadius,
-    string BackdropMode);
+    string BackdropMode,
+    bool IsVisible = true);
 
 public sealed record WidgetInstanceConfig(
     string Id,

@@ -6,31 +6,37 @@ using Widgets.Core.Abstractions;
 using Widgets.Core.Models;
 using Widgets.Shell.Hosting;
 using Widgets.Shell.Lifecycle;
+using Widgets.Shell.MediaPlayer;
 using Widgets.Shell.Persistence;
+using Widgets.Shell.RandomPhoto;
+using Widgets.Shell.Themes;
 using Widgets.Shell.Tray;
 
 namespace Widgets.Shell;
 
 public partial class App : Application, IWidgetHost
 {
-    private sealed class GroupRuntime
-    {
-        public required WidgetGroupLayout Layout { get; set; }
-        public required WidgetGroupWindow Window { get; init; }
-        public required PauseCoordinator PauseCoordinator { get; init; }
-        public required List<IWidget> Widgets { get; init; }
-    }
-
     private readonly LayoutStore _layoutStore = new();
-    private readonly WidgetFactory _widgetFactory = new();
+    private readonly NowPlayingService _nowPlayingService = new();
+    private readonly WidgetFactory _widgetFactory;
     private readonly DispatcherTimer _saveDebounceTimer;
-    private readonly List<GroupRuntime> _groups = [];
 
+    private readonly Dictionary<string, WidgetGroupLayout> _groups = [];
+    private readonly Dictionary<string, WidgetGroupWindow> _windows = [];
+    private readonly Dictionary<string, List<IWidget>> _groupWidgets = [];
+    private readonly Dictionary<string, bool> _groupAutoSize = [];
+    private readonly List<IWidget> _allWidgets = [];
+    private readonly List<string> _groupOrder = [];
+
+    private PauseCoordinator? _pauseCoordinator;
     private TrayIconController? _trayIcon;
     private bool _manualPause;
+    private bool _isShuttingDown;
 
     public App()
     {
+        _widgetFactory = new WidgetFactory(_nowPlayingService);
+
         _saveDebounceTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromMilliseconds(400)
@@ -38,7 +44,7 @@ public partial class App : Application, IWidgetHost
         _saveDebounceTimer.Tick += (_, _) =>
         {
             _saveDebounceTimer.Stop();
-            SaveCurrentLayout();
+            SaveAllLayouts();
         };
     }
 
@@ -46,141 +52,407 @@ public partial class App : Application, IWidgetHost
     {
         base.OnStartup(e);
 
+        _ = StartMediaServiceSafeAsync();
+
         var state = _layoutStore.Load();
-        var groupLayouts = state.Groups is { Count: > 0 }
+        var groups = state.Groups is { Count: > 0 }
             ? state.Groups
             : ShellLayoutState.Default.Groups;
 
         _groups.Clear();
+        _windows.Clear();
+        _groupWidgets.Clear();
+        _groupAutoSize.Clear();
+        _allWidgets.Clear();
+        _groupOrder.Clear();
 
-        for (int i = 0; i < groupLayouts.Count; i++)
+        foreach (var rawGroup in groups)
         {
-            var group = groupLayouts[i];
-            var widgetConfigs = group.Widgets is { Count: > 0 }
-                ? group.Widgets
-                : [new WidgetInstanceConfig($"clock-{i + 1}", "clock")];
+            var widgetConfigs = rawGroup.Widgets is { Count: > 0 }
+                ? rawGroup.Widgets
+                : [new WidgetInstanceConfig($"{rawGroup.Id}-clock", "clock")];
 
-            var orientation = Enum.TryParse<Orientation>(group.Orientation, ignoreCase: true, out var parsedOrientation)
+            var orientation = Enum.TryParse<Orientation>(rawGroup.Orientation, ignoreCase: true, out var parsedOrientation)
                 ? parsedOrientation
                 : Orientation.Vertical;
 
-            double spacing = group.Spacing >= 0 ? group.Spacing : 12;
-            double width = group.Width > 0 ? group.Width : 260;
-            double height = group.Height > 0 ? group.Height : 160;
-            var (safeLeft, safeTop) = ClampToVirtualScreen(group.Left, group.Top, width, height);
+            double spacing = rawGroup.Spacing >= 0 ? rawGroup.Spacing : 12;
+            double width = rawGroup.Width > 0 ? rawGroup.Width : 280;
+            double height = rawGroup.Height > 0 ? rawGroup.Height : 140;
+            var (safeLeft, safeTop) = ClampToVirtualScreen(rawGroup.Left, rawGroup.Top, width, height);
 
-            var normalizedGroup = group with
+            var theme = ThemePresets.Resolve(rawGroup.Theme);
+
+            var group = rawGroup with
             {
-                Id = string.IsNullOrWhiteSpace(group.Id) ? $"group-{i + 1}" : group.Id,
                 Left = safeLeft,
                 Top = safeTop,
                 Width = width,
                 Height = height,
+                Theme = theme,
                 Orientation = orientation.ToString(),
                 Spacing = spacing,
                 Widgets = widgetConfigs
             };
 
-            var widgets = new List<IWidget>(widgetConfigs.Count);
+            _groups[group.Id] = group;
+            _groupOrder.Add(group.Id);
+
+            bool autoSize = !HasSingleFillWidget(widgetConfigs) && height <= 180;
+            _groupAutoSize[group.Id] = autoSize;
+
+            var groupWidgets = new List<IWidget>(widgetConfigs.Count);
             var uiElements = new List<UIElement>(widgetConfigs.Count);
 
             foreach (var cfg in widgetConfigs)
             {
-                var widget = _widgetFactory.Create(cfg, this, normalizedGroup.Theme);
-                widgets.Add(widget);
+                var widget = _widgetFactory.Create(cfg, this, theme);
+                groupWidgets.Add(widget);
+                _allWidgets.Add(widget);
+
                 if (widget is UIElement element)
                     uiElements.Add(element);
             }
 
+            _groupWidgets[group.Id] = groupWidgets;
+
+            bool isSinglePhotoGroup =
+                groupWidgets.Count == 1 && groupWidgets[0] is RandomPhotoWidget;
+
+            var groupId = group.Id;
             var window = new WidgetGroupWindow
             {
                 Left = safeLeft,
-                Top = safeTop,
-                Width = width,
-                Height = height
+                Top = safeTop
             };
 
-            window.ApplyTheme(normalizedGroup.Theme);
+            window.ApplyTheme(theme);
+            window.SetFullBleedContent(isSinglePhotoGroup);
             window.SetWidgets(uiElements, orientation, spacing);
-            window.LocationChanged += (_, _) => ScheduleSaveLayout();
+            window.ConfigureSizing(autoSize, width, height);
 
-            window.Show();
-
-            var pauseCoordinator = new PauseCoordinator(
-                () => _manualPause || PauseCoordinator.IsWindowOccluded(window));
-
-            foreach (var widget in widgets)
-                pauseCoordinator.Register(widget);
-
-            pauseCoordinator.Start();
-
-            _groups.Add(new GroupRuntime
+            window.UserResized += () =>
             {
-                Layout = normalizedGroup,
-                Window = window,
-                PauseCoordinator = pauseCoordinator,
-                Widgets = widgets
-            });
+                _groupAutoSize[groupId] = false;
+                ScheduleSaveLayout();
+            };
+            window.LocationChanged += (_, _) => ScheduleSaveLayout();
+            window.SizeChanged += (_, _) =>
+            {
+                if (!_groupAutoSize.GetValueOrDefault(groupId))
+                    ScheduleSaveLayout();
+            };
+            window.Closing += (_, _) =>
+            {
+                if (!_isShuttingDown)
+                    SaveAllLayouts();
+            };
+
+            _windows[groupId] = window;
         }
 
-        if (_groups.Count > 0)
-            _groups[^1].Window.Closing += (_, _) => Cleanup();
+        ShowGroupWindowsInitially();
+
+        _pauseCoordinator = new PauseCoordinator(EvaluateGlobalPause);
+        foreach (var widget in _allWidgets)
+            _pauseCoordinator.Register(widget);
+        _pauseCoordinator.Start();
+
+        var activeThemeName = ResolveActiveThemeName();
 
         _trayIcon = new TrayIconController(
-            tooltip: "DesktopWidgets — Groups",
+            tooltip: "DesktopWidgets",
+            groups: BuildTrayGroupItems(),
+            activeThemeName: activeThemeName,
             isManuallyPaused: () => _manualPause,
             onTogglePause: ToggleManualPause,
-            onResetPosition: ResetWindowPosition,
-            onExit: ExitApplication);
+            onResetPosition: ResetWindowPositions,
+            onToggleGroupVisibility: SetGroupVisibility,
+            onSetAllGroupsVisibility: SetAllGroupsVisibility,
+            onSelectTheme: SetTheme,
+            onExit: ExitApplication,
+            onRefreshPhoto: RefreshPhotoFromTray,
+            onPickPhotoFolder: PickPhotoFolderFromTray);
 
-        SaveCurrentLayout();
+        _trayIcon.UpdatePhotoActionsAvailability(FindPhotoWidget() is not null);
+
+        SaveAllLayouts();
+    }
+
+    private async Task StartMediaServiceSafeAsync()
+    {
+        try
+        {
+            await _nowPlayingService.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            Log($"NowPlayingService start failed: {ex.Message}");
+        }
+    }
+
+    private static bool HasSingleFillWidget(IReadOnlyList<WidgetInstanceConfig> configs)
+    {
+        if (configs.Count != 1)
+            return false;
+
+        var kind = configs[0].Kind.Trim().ToLowerInvariant();
+        return kind is "photo" or "randomphoto" or "media" or "mediaplayer";
+    }
+
+    private string ResolveActiveThemeName()
+    {
+        foreach (var groupId in _groupOrder)
+        {
+            if (_groups.TryGetValue(groupId, out var group) && !string.IsNullOrWhiteSpace(group.Theme.Name))
+                return group.Theme.Name;
+        }
+
+        return ThemePresets.DarkGlass.Name;
+    }
+
+    private void SetTheme(string themeName)
+    {
+        var theme = ThemePresets.All.FirstOrDefault(t =>
+            string.Equals(t.Name, themeName, StringComparison.OrdinalIgnoreCase))
+            ?? ThemePresets.DarkGlass;
+
+        foreach (var groupId in _groupOrder)
+        {
+            if (!_groups.TryGetValue(groupId, out var group))
+                continue;
+
+            var updated = group with { Theme = theme };
+            _groups[groupId] = updated;
+
+            if (_windows.TryGetValue(groupId, out var window))
+                window.ApplyTheme(theme);
+
+            if (_groupWidgets.TryGetValue(groupId, out var widgets))
+            {
+                foreach (var widget in widgets)
+                    widget.OnThemeChanged(theme);
+            }
+        }
+
+        _trayIcon?.UpdateActiveTheme(theme.Name);
+        SaveAllLayouts();
+    }
+
+    private bool EvaluateGlobalPause()
+    {
+        if (_manualPause)
+            return true;
+
+        bool anyVisibleAndUnoccluded = false;
+        foreach (var groupId in _groupOrder)
+        {
+            if (!_groups.TryGetValue(groupId, out var group) || !group.IsVisible)
+                continue;
+
+            if (_windows.TryGetValue(groupId, out var window) &&
+                window.IsVisible &&
+                !PauseCoordinator.IsWindowOccluded(window))
+            {
+                anyVisibleAndUnoccluded = true;
+                break;
+            }
+        }
+
+        return !anyVisibleAndUnoccluded;
+    }
+
+    private void ShowGroupWindowsInitially()
+    {
+        foreach (var groupId in _groupOrder)
+        {
+            if (!_groups.TryGetValue(groupId, out var group) ||
+                !_windows.TryGetValue(groupId, out var window))
+                continue;
+
+            if (group.IsVisible)
+            {
+                window.Show();
+            }
+            else
+            {
+                PauseGroupWidgets(groupId);
+                window.Hide();
+            }
+        }
+    }
+
+    private void SetGroupVisibility(string groupId, bool isVisible)
+    {
+        if (!SetGroupVisibilityCore(groupId, isVisible))
+            return;
+
+        _trayIcon?.UpdateGroups(BuildTrayGroupItems());
+        _pauseCoordinator?.Evaluate();
+        SaveAllLayouts();
+    }
+
+    private void SetAllGroupsVisibility(bool isVisible)
+    {
+        bool anyChanged = false;
+        foreach (var groupId in _groupOrder)
+        {
+            if (SetGroupVisibilityCore(groupId, isVisible))
+                anyChanged = true;
+        }
+
+        if (!anyChanged)
+            return;
+
+        _trayIcon?.UpdateGroups(BuildTrayGroupItems());
+        _pauseCoordinator?.Evaluate();
+        SaveAllLayouts();
+    }
+
+    private bool SetGroupVisibilityCore(string groupId, bool isVisible)
+    {
+        if (!_groups.TryGetValue(groupId, out var current) || current.IsVisible == isVisible)
+            return false;
+
+        _groups[groupId] = current with { IsVisible = isVisible };
+
+        if (_windows.TryGetValue(groupId, out var window))
+        {
+            if (isVisible)
+            {
+                window.Show();
+                if (!_manualPause && !PauseCoordinator.IsWindowOccluded(window))
+                    ResumeGroupWidgets(groupId);
+            }
+            else
+            {
+                PauseGroupWidgets(groupId);
+                window.Hide();
+            }
+        }
+
+        return true;
     }
 
     private void ToggleManualPause()
     {
-        if (_groups.Count == 0) return;
-
         _manualPause = !_manualPause;
+
         if (_manualPause)
         {
-            foreach (var runtime in _groups)
-                foreach (var widget in runtime.Widgets)
-                    widget.OnPause();
+            foreach (var widget in _allWidgets)
+                widget.OnPause();
 
-            _trayIcon?.UpdateTooltip("DesktopWidgets — Groups (пауза)");
+            _trayIcon?.UpdateTooltip("DesktopWidgets (пауза)");
         }
         else
         {
-            foreach (var runtime in _groups)
+            _pauseCoordinator?.Evaluate();
+
+            foreach (var groupId in _groupOrder)
             {
-                runtime.PauseCoordinator.Evaluate();
-                if (!PauseCoordinator.IsWindowOccluded(runtime.Window))
+                if (!_groups.TryGetValue(groupId, out var group) || !group.IsVisible)
+                    continue;
+
+                if (_windows.TryGetValue(groupId, out var window) &&
+                    window.IsVisible &&
+                    !PauseCoordinator.IsWindowOccluded(window))
                 {
-                    foreach (var widget in runtime.Widgets)
-                        widget.OnResume();
+                    ResumeGroupWidgets(groupId);
                 }
             }
 
-            _trayIcon?.UpdateTooltip("DesktopWidgets — Groups");
+            _trayIcon?.UpdateTooltip("DesktopWidgets");
         }
     }
 
-    private void ResetWindowPosition()
+    private void ResetWindowPositions()
     {
-        for (int i = 0; i < _groups.Count; i++)
+        const double startX = 32;
+        const double startY = 32;
+        const double gapX = 24;
+        const double gapY = 24;
+
+        double cursorX = startX;
+        double cursorY = startY;
+        double rowHeight = 0;
+        double maxRight = SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - startX;
+
+        foreach (var groupId in _groupOrder)
         {
-            var runtime = _groups[i];
-            double targetLeft = 32;
-            double targetTop = 32 + i * 220;
+            if (!_groups.TryGetValue(groupId, out var group) ||
+                !_windows.TryGetValue(groupId, out var window))
+                continue;
 
-            var (safeLeft, safeTop) = ClampToVirtualScreen(
-                targetLeft, targetTop, runtime.Window.Width, runtime.Window.Height);
+            double w = IsFinite(window.ActualWidth) && window.ActualWidth > 0 ? window.ActualWidth : group.Width;
+            double h = IsFinite(window.ActualHeight) && window.ActualHeight > 0 ? window.ActualHeight : group.Height;
 
-            runtime.Window.Left = safeLeft;
-            runtime.Window.Top = safeTop;
+            if (cursorX > startX && cursorX + w > maxRight)
+            {
+                cursorX = startX;
+                cursorY += rowHeight + gapY;
+                rowHeight = 0;
+            }
+
+            var (safeLeft, safeTop) = ClampToVirtualScreen(cursorX, cursorY, w, h);
+            window.Left = safeLeft;
+            window.Top = safeTop;
+
+            _groups[groupId] = group with { Left = safeLeft, Top = safeTop };
+
+            cursorX += w + gapX;
+            rowHeight = Math.Max(rowHeight, h);
         }
 
-        SaveCurrentLayout();
+        SaveAllLayouts();
+    }
+
+    private void PauseGroupWidgets(string groupId)
+    {
+        if (!_groupWidgets.TryGetValue(groupId, out var widgets))
+            return;
+
+        foreach (var widget in widgets)
+            widget.OnPause();
+    }
+
+    private void ResumeGroupWidgets(string groupId)
+    {
+        if (!_groupWidgets.TryGetValue(groupId, out var widgets))
+            return;
+
+        foreach (var widget in widgets)
+            widget.OnResume();
+    }
+
+    private List<TrayGroupItem> BuildTrayGroupItems()
+    {
+        var items = new List<TrayGroupItem>(_groupOrder.Count);
+        foreach (var groupId in _groupOrder)
+        {
+            if (_groups.TryGetValue(groupId, out var group))
+                items.Add(new TrayGroupItem(group.Id, FormatGroupTitle(group), group.IsVisible));
+        }
+        return items;
+    }
+
+    private static string FormatGroupTitle(WidgetGroupLayout group)
+    {
+        var kinds = group.Widgets?.Select(w => w.Kind.ToLowerInvariant()).ToList() ?? [];
+        if (kinds.Count == 1)
+        {
+            return kinds[0] switch
+            {
+                "clock" => "Clock",
+                "notes" => "Notes",
+                "todo" => "To-Do",
+                "media" => "Media Player",
+                "photo" => "Random Photo",
+                _ => group.Id
+            };
+        }
+
+        return group.Id;
     }
 
     private void ExitApplication()
@@ -191,61 +463,76 @@ public partial class App : Application, IWidgetHost
 
     private void Cleanup()
     {
+        if (_isShuttingDown)
+            return;
+
+        _isShuttingDown = true;
         _saveDebounceTimer.Stop();
-        SaveCurrentLayout();
 
-        foreach (var runtime in _groups)
-        {
-            runtime.PauseCoordinator.Dispose();
-            if (runtime.Window.IsLoaded)
-                runtime.Window.Close();
-        }
-
-        _groups.Clear();
+        _pauseCoordinator?.Dispose();
+        _pauseCoordinator = null;
 
         _trayIcon?.Dispose();
         _trayIcon = null;
+
+        SaveAllLayouts();
+
+        foreach (var widget in _allWidgets)
+        {
+            if (widget is IDisposable disposable)
+                disposable.Dispose();
+        }
+        _allWidgets.Clear();
+
+        _nowPlayingService.Dispose();
     }
 
     private void ScheduleSaveLayout()
     {
-        if (_groups.Count == 0)
+        if (_isShuttingDown)
             return;
 
         _saveDebounceTimer.Stop();
         _saveDebounceTimer.Start();
     }
 
-    private void SaveCurrentLayout()
+    private void SaveAllLayouts()
     {
-        if (_groups.Count == 0)
-            return;
-
-        var updatedGroups = new List<WidgetGroupLayout>(_groups.Count);
-
-        foreach (var runtime in _groups)
+        var list = new List<WidgetGroupLayout>(_groupOrder.Count);
+        foreach (var groupId in _groupOrder)
         {
-            var window = runtime.Window;
-            var current = runtime.Layout;
+            if (!_groups.TryGetValue(groupId, out var group))
+                continue;
 
-            double left = IsFinite(window.Left) ? window.Left : current.Left;
-            double top = IsFinite(window.Top) ? window.Top : current.Top;
-            double width = IsFinite(window.Width) && window.Width > 0 ? window.Width : current.Width;
-            double height = IsFinite(window.Height) && window.Height > 0 ? window.Height : current.Height;
-
-            var updated = current with
+            if (_windows.TryGetValue(groupId, out var window) &&
+                IsFinite(window.Left) && IsFinite(window.Top))
             {
-                Left = left,
-                Top = top,
-                Width = width,
-                Height = height
-            };
+                double width = IsFinite(window.ActualWidth) && window.ActualWidth > 0
+                    ? window.ActualWidth
+                    : group.Width;
 
-            runtime.Layout = updated;
-            updatedGroups.Add(updated);
+                double height = _groupAutoSize.GetValueOrDefault(groupId)
+                    ? group.Height
+                    : (IsFinite(window.ActualHeight) && window.ActualHeight > 0 ? window.ActualHeight : group.Height);
+
+                var updated = group with
+                {
+                    Left = window.Left,
+                    Top = window.Top,
+                    Width = width,
+                    Height = height
+                };
+
+                _groups[groupId] = updated;
+                list.Add(updated);
+            }
+            else
+            {
+                list.Add(group);
+            }
         }
 
-        _layoutStore.Save(new ShellLayoutState(updatedGroups));
+        _layoutStore.Save(new ShellLayoutState(list));
     }
 
     private static (double Left, double Top) ClampToVirtualScreen(
@@ -266,6 +553,13 @@ public partial class App : Application, IWidgetHost
     }
 
     private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
+    private RandomPhotoWidget? FindPhotoWidget() =>
+        _allWidgets.OfType<RandomPhotoWidget>().FirstOrDefault();
+
+    private void RefreshPhotoFromTray() => FindPhotoWidget()?.RefreshPhoto();
+
+    private void PickPhotoFolderFromTray() => FindPhotoWidget()?.PickFolder();
 
     public void RequestSaveState() => ScheduleSaveLayout();
 
