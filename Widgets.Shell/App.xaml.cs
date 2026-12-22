@@ -12,6 +12,7 @@ using Widgets.Shell.Lifecycle;
 using Widgets.Shell.MediaPlayer;
 using Widgets.Shell.Persistence;
 using Widgets.Shell.RandomPhoto;
+using Widgets.Shell.Settings;
 using Widgets.Shell.Themes;
 using Widgets.Shell.Tray;
 
@@ -38,6 +39,7 @@ public partial class App : Application, IWidgetHost
 
     private PauseCoordinator? _pauseCoordinator;
     private TrayIconController? _trayIcon;
+    private SettingsWindow? _settingsWindow;
     private string? _activeLayoutPresetName;
     private bool _manualPause;
     private bool _isShuttingDown;
@@ -117,7 +119,8 @@ public partial class App : Application, IWidgetHost
             onPickPhotoFolder: PickPhotoFolderFromTray,
             layoutPresetNames: LayoutPresets.All.Select(p => p.Name).ToArray(),
             activeLayoutPresetName: _activeLayoutPresetName,
-            onSelectLayoutPreset: ApplyLayoutPreset);
+            onSelectLayoutPreset: ApplyLayoutPreset,
+            onOpenSettings: OpenSettingsWindow);
 
         _trayIcon.UpdatePhotoActionsAvailability(FindPhotoWidget() is not null);
 
@@ -177,6 +180,9 @@ public partial class App : Application, IWidgetHost
                 groupWidgets.Add(widget);
                 _allWidgets.Add(widget);
 
+                if (cfg.Appearance is not null)
+                    ApplyAppearanceToWidgetInstance(widget, cfg.Appearance);
+
                 if (widget is UIElement element)
                     uiElements.Add(element);
             }
@@ -187,13 +193,14 @@ public partial class App : Application, IWidgetHost
                 groupWidgets.Count == 1 && groupWidgets[0] is RandomPhotoWidget;
 
             var groupId = group.Id;
+            var windowTheme = ResolveEffectiveGroupTheme(group);
             var window = new WidgetGroupWindow
             {
                 Left = safeLeft,
                 Top = safeTop
             };
 
-            window.ApplyTheme(theme);
+            window.ApplyTheme(windowTheme);
             window.SetFullBleedContent(isSinglePhotoGroup);
             window.SetWidgets(uiElements, orientation, spacing);
             window.ConfigureSizing(autoSize, width, height);
@@ -271,6 +278,7 @@ public partial class App : Application, IWidgetHost
             _trayIcon?.UpdateActiveLayoutPreset(preset.Name);
             _trayIcon?.UpdatePhotoActionsAvailability(FindPhotoWidget() is not null);
 
+            RefreshSettingsWindowIfOpen();
             SaveAllLayouts();
         }
         catch (Exception ex)
@@ -282,6 +290,221 @@ public partial class App : Application, IWidgetHost
         {
             _isApplyingLayoutPreset = false;
         }
+    }
+
+    private void OpenSettingsWindow()
+    {
+        if (_isShuttingDown)
+            return;
+
+        if (_settingsWindow is { IsLoaded: true })
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(
+            items: BuildWidgetEditorItems(),
+            onChanged: ApplyWidgetAppearance,
+            onResetGroup: ResetGroupAppearance);
+
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+    }
+
+    private void RefreshSettingsWindowIfOpen()
+    {
+        if (_settingsWindow is not { IsLoaded: true })
+            return;
+
+        var refreshed = BuildWidgetEditorItems();
+        _settingsWindow.WidgetList.ItemsSource = refreshed;
+        if (refreshed.Count > 0)
+            _settingsWindow.WidgetList.SelectedIndex = 0;
+    }
+
+    private List<WidgetEditorItem> BuildWidgetEditorItems()
+    {
+        var result = new List<WidgetEditorItem>(_groupOrder.Count);
+
+        foreach (var groupId in _groupOrder)
+        {
+            if (!_groups.TryGetValue(groupId, out var group))
+                continue;
+
+            var primaryWidget = group.Widgets is { Count: > 0 }
+                ? group.Widgets[0]
+                : new WidgetInstanceConfig($"{group.Id}-main", "clock");
+
+            result.Add(new WidgetEditorItem(
+                GroupId: group.Id,
+                WidgetId: primaryWidget.Id,
+                Kind: primaryWidget.Kind,
+                Title: FormatGroupTitle(group),
+                IsVisible: group.IsVisible,
+                Appearance: primaryWidget.Appearance ?? new WidgetAppearanceConfig()));
+        }
+
+        return result;
+    }
+
+    private void ApplyWidgetAppearance(WidgetEditorItem item)
+    {
+        if (_isShuttingDown || !_groups.TryGetValue(item.GroupId, out var group))
+            return;
+
+        var sourceWidgets = group.Widgets ?? [];
+        var updatedWidgets = sourceWidgets.Select(w =>
+            string.Equals(w.Id, item.WidgetId, StringComparison.OrdinalIgnoreCase)
+                ? w with { Appearance = item.Appearance }
+                : w).ToList();
+
+        var updatedGroup = group with
+        {
+            IsVisible = item.IsVisible,
+            Widgets = updatedWidgets
+        };
+
+        _groups[item.GroupId] = updatedGroup;
+
+        var effectiveTheme = ResolveEffectiveGroupTheme(updatedGroup);
+
+        if (_windows.TryGetValue(item.GroupId, out var window))
+        {
+            window.ApplyTheme(effectiveTheme);
+
+            if (item.IsVisible)
+            {
+                if (!window.IsVisible)
+                    window.Show();
+            }
+            else
+            {
+                PauseGroupWidgets(item.GroupId);
+                if (window.IsVisible)
+                    window.Hide();
+            }
+        }
+
+        if (_groupWidgets.TryGetValue(item.GroupId, out var widgets))
+        {
+            foreach (var widget in widgets)
+            {
+                widget.OnThemeChanged(effectiveTheme);
+                ApplyAppearanceToWidgetInstance(widget, item.Appearance);
+            }
+        }
+
+        _trayIcon?.UpdateGroups(BuildTrayGroupItems());
+        _pauseCoordinator?.Evaluate();
+        ScheduleSaveLayout();
+    }
+
+    private void ResetGroupAppearance(string groupId)
+    {
+        if (!_groups.TryGetValue(groupId, out var group))
+            return;
+
+        var sourceWidgets = group.Widgets ?? [];
+        var clearedWidgets = sourceWidgets
+            .Select(w => w with { Appearance = null })
+            .ToList();
+
+        var resetGroup = group with
+        {
+            IsVisible = true,
+            Widgets = clearedWidgets
+        };
+
+        _groups[groupId] = resetGroup;
+
+        var effectiveTheme = ResolveEffectiveGroupTheme(resetGroup);
+
+        if (_windows.TryGetValue(groupId, out var window))
+        {
+            window.ApplyTheme(effectiveTheme);
+            if (!window.IsVisible)
+                window.Show();
+        }
+
+        if (_groupWidgets.TryGetValue(groupId, out var widgets))
+        {
+            foreach (var widget in widgets)
+            {
+                widget.OnThemeChanged(effectiveTheme);
+                ApplyAppearanceToWidgetInstance(widget, new WidgetAppearanceConfig());
+            }
+        }
+
+        if (_settingsWindow is { IsLoaded: true })
+        {
+            var refreshed = BuildWidgetEditorItems();
+            _settingsWindow.WidgetList.ItemsSource = refreshed;
+            var idx = refreshed.FindIndex(x => x.GroupId == groupId);
+            if (idx >= 0)
+                _settingsWindow.WidgetList.SelectedIndex = idx;
+        }
+
+        _trayIcon?.UpdateGroups(BuildTrayGroupItems());
+        _pauseCoordinator?.Evaluate();
+        ScheduleSaveLayout();
+    }
+
+    private static ThemeConfig ResolveEffectiveGroupTheme(WidgetGroupLayout group)
+    {
+        var appearance = group.Widgets is { Count: > 0 }
+            ? group.Widgets[0].Appearance
+            : null;
+
+        if (appearance is null)
+            return group.Theme;
+
+        return group.Theme with
+        {
+            BackgroundHex = appearance.BackgroundHex ?? group.Theme.BackgroundHex,
+            BackgroundOpacity = appearance.BackgroundOpacity ?? group.Theme.BackgroundOpacity
+        };
+    }
+
+    private static void ApplyAppearanceToWidgetInstance(IWidget widget, WidgetAppearanceConfig appearance)
+    {
+        if (widget is FrameworkElement element)
+        {
+            if (!string.IsNullOrWhiteSpace(appearance.FontFamily))
+            {
+                try
+                {
+                    element.SetValue(
+                        System.Windows.Controls.Control.FontFamilyProperty,
+                        new System.Windows.Media.FontFamily(appearance.FontFamily));
+                }
+                catch
+                {
+                }
+            }
+
+            if (appearance.FontSize is > 0)
+                element.SetValue(System.Windows.Controls.Control.FontSizeProperty, appearance.FontSize.Value);
+
+            if (!string.IsNullOrWhiteSpace(appearance.TextHex))
+            {
+                try
+                {
+                    var color = (Color)ColorConverter.ConvertFromString(appearance.TextHex);
+                    var brush = new SolidColorBrush(color);
+                    brush.Freeze();
+                    element.SetValue(System.Windows.Controls.Control.ForegroundProperty, brush);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        var method = widget.GetType().GetMethod(
+            "ApplyAppearance",
+            [typeof(WidgetAppearanceConfig)]);
+        method?.Invoke(widget, [appearance]);
     }
 
     private async Task StartMediaServiceSafeAsync()
@@ -354,13 +577,15 @@ public partial class App : Application, IWidgetHost
             var updated = group with { Theme = theme };
             _groups[groupId] = updated;
 
+            var effectiveTheme = ResolveEffectiveGroupTheme(updated);
+
             if (_windows.TryGetValue(groupId, out var window))
-                window.ApplyTheme(theme);
+                window.ApplyTheme(effectiveTheme);
 
             if (_groupWidgets.TryGetValue(groupId, out var widgets))
             {
                 foreach (var widget in widgets)
-                    widget.OnThemeChanged(theme);
+                    widget.OnThemeChanged(effectiveTheme);
             }
         }
 
@@ -597,6 +822,12 @@ public partial class App : Application, IWidgetHost
 
         _isShuttingDown = true;
         _saveDebounceTimer.Stop();
+
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Close();
+            _settingsWindow = null;
+        }
 
         _pauseCoordinator?.Dispose();
         _pauseCoordinator = null;
