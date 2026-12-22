@@ -12,5 +12,6 @@ public sealed record ThemeConfig(
 
 public sealed record WidgetInstanceConfig(
     string Id,
-    string Kind);
+    string Kind,
+    WidgetAppearanceConfig? Appearance = null);
 

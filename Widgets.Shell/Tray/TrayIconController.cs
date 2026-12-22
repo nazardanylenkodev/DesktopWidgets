@@ -19,6 +19,7 @@ public sealed class TrayIconController : IDisposable
     private readonly Action? _onRefreshPhoto;
     private readonly Action? _onPickPhotoFolder;
     private readonly Action<string>? _onSelectLayoutPreset;
+    private readonly Action? _onOpenSettings;
 
     private readonly ToolStripMenuItem _pauseItem;
     private readonly ToolStripMenuItem _widgetsMenu;
@@ -27,6 +28,7 @@ public sealed class TrayIconController : IDisposable
     private readonly ToolStripMenuItem _pickPhotoFolderItem;
     private readonly ToolStripMenuItem _themeMenu;
     private readonly ToolStripMenuItem _layoutMenu;
+    private readonly ToolStripMenuItem _customizeItem;
     private readonly List<ToolStripMenuItem> _themeItems = [];
     private readonly List<ToolStripMenuItem> _layoutItems = [];
 
@@ -48,7 +50,8 @@ public sealed class TrayIconController : IDisposable
         Action? onPickPhotoFolder = null,
         IReadOnlyList<string>? layoutPresetNames = null,
         string? activeLayoutPresetName = null,
-        Action<string>? onSelectLayoutPreset = null)
+        Action<string>? onSelectLayoutPreset = null,
+        Action? onOpenSettings = null)
     {
         _isManuallyPaused = isManuallyPaused;
         _onTogglePause = onTogglePause;
@@ -60,6 +63,7 @@ public sealed class TrayIconController : IDisposable
         _onRefreshPhoto = onRefreshPhoto;
         _onPickPhotoFolder = onPickPhotoFolder;
         _onSelectLayoutPreset = onSelectLayoutPreset;
+        _onOpenSettings = onOpenSettings;
 
         var menu = new ContextMenuStrip();
 
@@ -124,6 +128,14 @@ public sealed class TrayIconController : IDisposable
         }
         _layoutMenu.Enabled = _layoutItems.Count > 0 && _onSelectLayoutPreset is not null;
         menu.Items.Add(_layoutMenu);
+
+        menu.Items.Add(new ToolStripSeparator());
+
+        _customizeItem = new ToolStripMenuItem("Customize Widgets...", null, (_, _) => _onOpenSettings?.Invoke())
+        {
+            Enabled = _onOpenSettings is not null
+        };
+        menu.Items.Add(_customizeItem);
 
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Show All", null, (_, _) => _onSetAllGroupsVisibility(true));
