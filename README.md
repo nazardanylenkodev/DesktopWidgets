@@ -90,4 +90,4 @@ dotnet publish .\Widgets.Shell\Widgets.Shell.csproj -c Release -r win-x64 --self
 
 ## License
 
-MIT — replace or remove this section if you prefer a different license.
+MIT 
