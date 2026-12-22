@@ -23,7 +23,7 @@ public partial class MediaPlayerWidget : UserControl, IWidget
     private TimeSpan _duration;
 
     public string Id => "builtin.media";
-    public string Name => "Media Player";
+    public new string Name => "Media Player";
 
     public MediaPlayerWidget()
         : this(nowPlayingService: null, ownsService: false)
@@ -335,7 +335,7 @@ public partial class MediaPlayerWidget : UserControl, IWidget
         }
         catch
         {
-            // Fallback color.
+            
         }
 
         return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallbackHex));

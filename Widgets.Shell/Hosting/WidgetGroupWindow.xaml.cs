@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Widgets.Core.Models;
+using Widgets.Shell.Themes;
 
 namespace Widgets.Shell.Hosting;
 
@@ -133,38 +134,19 @@ public partial class WidgetGroupWindow : Window
 
     public void ApplyTheme(ThemeConfig theme)
     {
-        CardBorder.CornerRadius = new CornerRadius(theme.CornerRadius);
-        var color = (Color)ColorConverter.ConvertFromString(theme.BackgroundHex);
-        BackgroundBrush.Color = color;
+        var palette = ThemePalette.FromTheme(theme, _fullBleedContent);
+
+        CardBorder.CornerRadius = palette.CardCornerRadius;
+        BackgroundBrush.Color = palette.BackgroundColor;
         BackgroundBrush.Opacity = Math.Clamp(theme.BackgroundOpacity, 0.0, 1.0);
 
-        var textBrush = CreateBrush(theme.TextPrimaryHex, "#F4F4F8");
-        Foreground = textBrush;
+        Foreground = palette.TextPrimaryBrush;
+        CardBorder.Padding = palette.CardPadding;
+        CardBorder.BorderThickness = new Thickness(palette.BorderThickness);
 
-        if (string.Equals(theme.Name, "Liquid Glass", StringComparison.OrdinalIgnoreCase))
-        {
-            CardBorder.Padding = _fullBleedContent ? new Thickness(0) : new Thickness(16);
-            CardBorder.BorderThickness = new Thickness(1.25);
-            GlassBorderBrush.GradientStops[0].Color = Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF);
-            GlassBorderBrush.GradientStops[1].Color = Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF);
-            GlassBorderBrush.GradientStops[2].Color = Color.FromArgb(0x70, 0x5C, 0xE1, 0xE6);
-        }
-        else if (string.Equals(theme.Name, "Responsive", StringComparison.OrdinalIgnoreCase))
-        {
-            CardBorder.Padding = _fullBleedContent ? new Thickness(0) : new Thickness(10);
-            CardBorder.BorderThickness = new Thickness(1);
-            GlassBorderBrush.GradientStops[0].Color = Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF);
-            GlassBorderBrush.GradientStops[1].Color = Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF);
-            GlassBorderBrush.GradientStops[2].Color = Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF);
-        }
-        else
-        {
-            CardBorder.Padding = _fullBleedContent ? new Thickness(0) : new Thickness(14);
-            CardBorder.BorderThickness = new Thickness(1);
-            GlassBorderBrush.GradientStops[0].Color = Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF);
-            GlassBorderBrush.GradientStops[1].Color = Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF);
-            GlassBorderBrush.GradientStops[2].Color = Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF);
-        }
+        GlassBorderBrush.GradientStops[0].Color = palette.BorderTopBrush.Color;
+        GlassBorderBrush.GradientStops[1].Color = palette.BorderMidBrush.Color;
+        GlassBorderBrush.GradientStops[2].Color = palette.BorderBottomBrush.Color;
 
         if (_fullBleedContent)
             ApplyContentClip();
@@ -224,7 +206,7 @@ public partial class WidgetGroupWindow : Window
         }
         catch
         {
-            // Fallback.
+            
         }
         return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallbackHex));
     }

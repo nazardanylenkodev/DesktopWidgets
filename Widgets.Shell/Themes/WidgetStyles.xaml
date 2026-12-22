@@ -6,11 +6,13 @@
     <SolidColorBrush x:Key="WidgetMutedBrush" Color="#B8B8C8" />
     <SolidColorBrush x:Key="WidgetSurfaceBrush" Color="#26FFFFFF" />
     <SolidColorBrush x:Key="WidgetBorderBrush" Color="#38FFFFFF" />
+    <SolidColorBrush x:Key="WidgetHoverBrush" Color="#40FFFFFF" />
+    <SolidColorBrush x:Key="WidgetThumbFillBrush" Color="#FFFFFF" />
 
     <Style x:Key="WidgetIconButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource WidgetSurfaceBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource WidgetTextBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource WidgetBorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource WidgetSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WidgetTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WidgetBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
@@ -26,10 +28,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#40FFFFFF" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource WidgetHoverBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WidgetAccentBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource WidgetAccentBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource WidgetAccentBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WidgetAccentBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -38,7 +42,7 @@
     </Style>
 
     <Style x:Key="WidgetCheckBoxStyle" TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource WidgetTextBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WidgetTextBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
@@ -54,12 +58,12 @@
                                 Height="16"
                                 CornerRadius="5"
                                 BorderThickness="1.5"
-                                BorderBrush="{StaticResource WidgetBorderBrush}"
-                                Background="#1AFFFFFF"
+                                BorderBrush="{DynamicResource WidgetBorderBrush}"
+                                Background="{DynamicResource WidgetSurfaceBrush}"
                                 VerticalAlignment="Center">
                             <Path x:Name="CheckMark"
                                   Data="M 3 8 L 7 12 L 13 4"
-                                  Stroke="#FFFFFF"
+                                  Stroke="{DynamicResource WidgetThumbFillBrush}"
                                   StrokeThickness="2"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -73,12 +77,12 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="{StaticResource WidgetAccentBrush}" />
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource WidgetAccentBrush}" />
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource WidgetAccentBrush}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource WidgetAccentBrush}" />
                             <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource WidgetAccentBrush}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource WidgetAccentBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -87,10 +91,10 @@
     </Style>
 
     <Style x:Key="WidgetTextBoxStyle" TargetType="TextBox">
-        <Setter Property="Background" Value="#24000000" />
-        <Setter Property="Foreground" Value="{StaticResource WidgetTextBrush}" />
-        <Setter Property="CaretBrush" Value="{StaticResource WidgetTextBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource WidgetBorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource WidgetSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WidgetTextBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource WidgetAccentBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WidgetBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,5" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -111,10 +115,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="#66FFFFFF" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WidgetAccentBrush}" />
                         </Trigger>
                         <Trigger Property="IsFocused" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource WidgetAccentBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource WidgetAccentBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -123,8 +127,8 @@
     </Style>
 
     <Style x:Key="WidgetSliderStyle" TargetType="Slider">
-        <Setter Property="Background" Value="#28FFFFFF" />
-        <Setter Property="Foreground" Value="{StaticResource WidgetAccentBrush}" />
+        <Setter Property="Background" Value="{DynamicResource WidgetBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WidgetAccentBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
@@ -149,7 +153,7 @@
                                 <Thumb Width="12" Height="12">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Ellipse Fill="#FFFFFF"
+                                            <Ellipse Fill="{DynamicResource WidgetThumbFillBrush}"
                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"
                                                      StrokeThickness="2" />
                                         </ControlTemplate>

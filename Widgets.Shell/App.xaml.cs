@@ -1,10 +1,13 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Widgets.Core.Abstractions;
 using Widgets.Core.Models;
 using Widgets.Shell.Hosting;
+using Widgets.Shell.Layout;
 using Widgets.Shell.Lifecycle;
 using Widgets.Shell.MediaPlayer;
 using Widgets.Shell.Persistence;
@@ -16,6 +19,11 @@ namespace Widgets.Shell;
 
 public partial class App : Application, IWidgetHost
 {
+    private static readonly string CrashLogPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "DesktopWidgets",
+        "crash.log");
+
     private readonly LayoutStore _layoutStore = new();
     private readonly NowPlayingService _nowPlayingService = new();
     private readonly WidgetFactory _widgetFactory;
@@ -30,11 +38,31 @@ public partial class App : Application, IWidgetHost
 
     private PauseCoordinator? _pauseCoordinator;
     private TrayIconController? _trayIcon;
+    private string? _activeLayoutPresetName;
     private bool _manualPause;
     private bool _isShuttingDown;
+    private bool _isApplyingLayoutPreset;
 
     public App()
     {
+        DispatcherUnhandledException += (_, args) =>
+        {
+            WriteCrashLog("DispatcherUnhandledException", args.Exception);
+            args.Handled = true;
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex)
+                WriteCrashLog("UnhandledException", ex);
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            WriteCrashLog("UnobservedTaskException", args.Exception);
+            args.SetObserved();
+        };
+
         _widgetFactory = new WidgetFactory(_nowPlayingService);
 
         _saveDebounceTimer = new DispatcherTimer(DispatcherPriority.Background)
@@ -59,6 +87,45 @@ public partial class App : Application, IWidgetHost
             ? state.Groups
             : ShellLayoutState.Default.Groups;
 
+        BuildGroups(groups);
+
+        var activeThemeName = ResolveActiveThemeName();
+        var activeTheme = ThemePresets.All.FirstOrDefault(t =>
+            string.Equals(t.Name, activeThemeName, StringComparison.OrdinalIgnoreCase))
+            ?? ThemePresets.DarkGlass;
+
+        ApplyApplicationThemeResources(activeTheme);
+        ShowGroupWindowsInitially();
+
+        _pauseCoordinator = new PauseCoordinator(EvaluateGlobalPause);
+        foreach (var widget in _allWidgets)
+            _pauseCoordinator.Register(widget);
+        _pauseCoordinator.Start();
+
+        _trayIcon = new TrayIconController(
+            tooltip: "DesktopWidgets",
+            groups: BuildTrayGroupItems(),
+            activeThemeName: activeTheme.Name,
+            isManuallyPaused: () => _manualPause,
+            onTogglePause: ToggleManualPause,
+            onResetPosition: ResetWindowPositions,
+            onToggleGroupVisibility: SetGroupVisibility,
+            onSetAllGroupsVisibility: SetAllGroupsVisibility,
+            onSelectTheme: SetTheme,
+            onExit: ExitApplication,
+            onRefreshPhoto: RefreshPhotoFromTray,
+            onPickPhotoFolder: PickPhotoFolderFromTray,
+            layoutPresetNames: LayoutPresets.All.Select(p => p.Name).ToArray(),
+            activeLayoutPresetName: _activeLayoutPresetName,
+            onSelectLayoutPreset: ApplyLayoutPreset);
+
+        _trayIcon.UpdatePhotoActionsAvailability(FindPhotoWidget() is not null);
+
+        SaveAllLayouts();
+    }
+
+    private void BuildGroups(IEnumerable<WidgetGroupLayout> groups)
+    {
         _groups.Clear();
         _windows.Clear();
         _groupWidgets.Clear();
@@ -142,41 +209,79 @@ public partial class App : Application, IWidgetHost
                 if (!_groupAutoSize.GetValueOrDefault(groupId))
                     ScheduleSaveLayout();
             };
-            window.Closing += (_, _) =>
-            {
-                if (!_isShuttingDown)
-                    SaveAllLayouts();
-            };
+            window.Closing += OnGroupWindowClosing;
 
             _windows[groupId] = window;
         }
+    }
 
-        ShowGroupWindowsInitially();
+    private void OnGroupWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_isShuttingDown && !_isApplyingLayoutPreset)
+            SaveAllLayouts();
+    }
 
-        _pauseCoordinator = new PauseCoordinator(EvaluateGlobalPause);
-        foreach (var widget in _allWidgets)
-            _pauseCoordinator.Register(widget);
-        _pauseCoordinator.Start();
+    private void ApplyLayoutPreset(string presetName)
+    {
+        if (_isShuttingDown || _isApplyingLayoutPreset)
+            return;
 
-        var activeThemeName = ResolveActiveThemeName();
+        _isApplyingLayoutPreset = true;
+        _saveDebounceTimer.Stop();
 
-        _trayIcon = new TrayIconController(
-            tooltip: "DesktopWidgets",
-            groups: BuildTrayGroupItems(),
-            activeThemeName: activeThemeName,
-            isManuallyPaused: () => _manualPause,
-            onTogglePause: ToggleManualPause,
-            onResetPosition: ResetWindowPositions,
-            onToggleGroupVisibility: SetGroupVisibility,
-            onSetAllGroupsVisibility: SetAllGroupsVisibility,
-            onSelectTheme: SetTheme,
-            onExit: ExitApplication,
-            onRefreshPhoto: RefreshPhotoFromTray,
-            onPickPhotoFolder: PickPhotoFolderFromTray);
+        try
+        {
+            var preset = LayoutPresets.Resolve(presetName);
+            _activeLayoutPresetName = preset.Name;
 
-        _trayIcon.UpdatePhotoActionsAvailability(FindPhotoWidget() is not null);
+            var activeTheme = ThemePresets.All.FirstOrDefault(t =>
+                string.Equals(t.Name, ResolveActiveThemeName(), StringComparison.OrdinalIgnoreCase))
+                ?? ThemePresets.DarkGlass;
 
-        SaveAllLayouts();
+            var oldWindows = _windows.Values.ToList();
+            var oldWidgets = _allWidgets.ToList();
+
+            _pauseCoordinator?.Dispose();
+            _pauseCoordinator = null;
+
+            var presetGroups = preset.Factory(activeTheme, SystemParameters.WorkArea);
+            BuildGroups(presetGroups);
+            ApplyApplicationThemeResources(activeTheme);
+            ShowGroupWindowsInitially();
+
+            foreach (var window in oldWindows)
+            {
+                window.Closing -= OnGroupWindowClosing;
+                window.Close();
+            }
+
+            foreach (var widget in oldWidgets)
+            {
+                if (widget is IDisposable disposable)
+                    disposable.Dispose();
+            }
+
+            _pauseCoordinator = new PauseCoordinator(EvaluateGlobalPause);
+            foreach (var widget in _allWidgets)
+                _pauseCoordinator.Register(widget);
+            _pauseCoordinator.Start();
+
+            _trayIcon?.UpdateGroups(BuildTrayGroupItems());
+            _trayIcon?.UpdateActiveTheme(activeTheme.Name);
+            _trayIcon?.UpdateActiveLayoutPreset(preset.Name);
+            _trayIcon?.UpdatePhotoActionsAvailability(FindPhotoWidget() is not null);
+
+            SaveAllLayouts();
+        }
+        catch (Exception ex)
+        {
+            WriteCrashLog("ApplyLayoutPreset", ex);
+            Log($"ApplyLayoutPreset failed: {ex.Message}");
+        }
+        finally
+        {
+            _isApplyingLayoutPreset = false;
+        }
     }
 
     private async Task StartMediaServiceSafeAsync()
@@ -211,11 +316,35 @@ public partial class App : Application, IWidgetHost
         return ThemePresets.DarkGlass.Name;
     }
 
+    private void ApplyApplicationThemeResources(ThemeConfig theme)
+    {
+        var palette = ThemePalette.FromTheme(theme);
+
+        Resources["WidgetAccentBrush"] = palette.AccentBrush;
+        Resources["WidgetTextBrush"] = palette.TextPrimaryBrush;
+        Resources["WidgetMutedBrush"] = palette.TextSecondaryBrush;
+        Resources["WidgetSurfaceBrush"] = palette.InputBackgroundBrush;
+        Resources["WidgetBorderBrush"] = palette.InputBorderBrush;
+        Resources["WidgetHoverBrush"] = palette.InputFocusBorderBrush;
+        Resources["WidgetThumbFillBrush"] = palette.IsLight
+            ? palette.TextPrimaryBrush
+            : CreateFrozenWhiteBrush();
+    }
+
+    private static SolidColorBrush CreateFrozenWhiteBrush()
+    {
+        var brush = new SolidColorBrush(Colors.White);
+        brush.Freeze();
+        return brush;
+    }
+
     private void SetTheme(string themeName)
     {
         var theme = ThemePresets.All.FirstOrDefault(t =>
             string.Equals(t.Name, themeName, StringComparison.OrdinalIgnoreCase))
             ?? ThemePresets.DarkGlass;
+
+        ApplyApplicationThemeResources(theme);
 
         foreach (var groupId in _groupOrder)
         {
@@ -343,7 +472,7 @@ public partial class App : Application, IWidgetHost
             foreach (var widget in _allWidgets)
                 widget.OnPause();
 
-            _trayIcon?.UpdateTooltip("DesktopWidgets (пауза)");
+            _trayIcon?.UpdateTooltip("DesktopWidgets (Paused)");
         }
         else
         {
@@ -489,7 +618,7 @@ public partial class App : Application, IWidgetHost
 
     private void ScheduleSaveLayout()
     {
-        if (_isShuttingDown)
+        if (_isShuttingDown || _isApplyingLayoutPreset)
             return;
 
         _saveDebounceTimer.Stop();
@@ -564,4 +693,21 @@ public partial class App : Application, IWidgetHost
     public void RequestSaveState() => ScheduleSaveLayout();
 
     public void Log(string message) => Debug.WriteLine($"[WidgetHost] {message}");
+
+    private static void WriteCrashLog(string source, Exception ex)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(CrashLogPath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            File.AppendAllText(
+                CrashLogPath,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {source}: {ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch
+        {
+        }
+    }
 }

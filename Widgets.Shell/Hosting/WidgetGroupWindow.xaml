@@ -29,7 +29,7 @@
 		<Grid x:Name="ContentLayer">
 			<ContentPresenter x:Name="WidgetHostContent" />
 
-			<!-- Легкий ручний хендл ресайзу у правому нижньому куті -->
+			
 			<Thumb x:Name="ResizeGripThumb"
                    Width="14"
                    Height="14"

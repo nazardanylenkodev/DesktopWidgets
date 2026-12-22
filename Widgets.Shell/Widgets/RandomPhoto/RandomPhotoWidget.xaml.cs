@@ -132,7 +132,7 @@ public partial class RandomPhotoWidget : UserControl, IWidget
         if (_isPaused)
             return;
 
-        // Поки грає відео, не перериваємо його таймером ротації — воно перемкнеться після MaxVideoLoops.
+        
         if (_isCurrentVideo)
             return;
 
@@ -304,7 +304,7 @@ public partial class RandomPhotoWidget : UserControl, IWidget
         }
         catch
         {
-            // Ігноруємо помилки стану плеєра при очищенні.
+          
         }
 
         VideoPlayer.Source = null;
@@ -375,7 +375,7 @@ public partial class RandomPhotoWidget : UserControl, IWidget
         }
         catch
         {
-            // Не всі формати/файли містять EXIF-орієнтацію.
+            
         }
 
         return 1;
@@ -427,7 +427,7 @@ public partial class RandomPhotoWidget : UserControl, IWidget
         }
         catch
         {
-            // Не блокуємо UI при помилці запису.
+            
         }
     }
 
@@ -440,7 +440,7 @@ public partial class RandomPhotoWidget : UserControl, IWidget
         }
         catch
         {
-            // Fallback color.
+            
         }
 
         return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallbackHex));

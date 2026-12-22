@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
+using Widgets.Shell.Themes;
 
 namespace Widgets.Shell.Tray;
 
@@ -7,13 +8,6 @@ public sealed record TrayGroupItem(string Id, string Title, bool IsVisible);
 
 public sealed class TrayIconController : IDisposable
 {
-    private static readonly string[] AvailableThemes =
-    [
-        "Dark Glass",
-        "Liquid Glass",
-        "Responsive"
-    ];
-
     private readonly NotifyIcon _notifyIcon;
     private readonly Func<bool> _isManuallyPaused;
     private readonly Action _onTogglePause;
@@ -24,6 +18,7 @@ public sealed class TrayIconController : IDisposable
     private readonly Action _onExit;
     private readonly Action? _onRefreshPhoto;
     private readonly Action? _onPickPhotoFolder;
+    private readonly Action<string>? _onSelectLayoutPreset;
 
     private readonly ToolStripMenuItem _pauseItem;
     private readonly ToolStripMenuItem _widgetsMenu;
@@ -31,7 +26,9 @@ public sealed class TrayIconController : IDisposable
     private readonly ToolStripMenuItem _refreshPhotoItem;
     private readonly ToolStripMenuItem _pickPhotoFolderItem;
     private readonly ToolStripMenuItem _themeMenu;
+    private readonly ToolStripMenuItem _layoutMenu;
     private readonly List<ToolStripMenuItem> _themeItems = [];
+    private readonly List<ToolStripMenuItem> _layoutItems = [];
 
     private bool _isBuildingMenu;
     private bool _disposed;
@@ -48,7 +45,10 @@ public sealed class TrayIconController : IDisposable
         Action<string> onSelectTheme,
         Action onExit,
         Action? onRefreshPhoto = null,
-        Action? onPickPhotoFolder = null)
+        Action? onPickPhotoFolder = null,
+        IReadOnlyList<string>? layoutPresetNames = null,
+        string? activeLayoutPresetName = null,
+        Action<string>? onSelectLayoutPreset = null)
     {
         _isManuallyPaused = isManuallyPaused;
         _onTogglePause = onTogglePause;
@@ -59,18 +59,19 @@ public sealed class TrayIconController : IDisposable
         _onExit = onExit;
         _onRefreshPhoto = onRefreshPhoto;
         _onPickPhotoFolder = onPickPhotoFolder;
+        _onSelectLayoutPreset = onSelectLayoutPreset;
 
         var menu = new ContextMenuStrip();
 
-        _widgetsMenu = new ToolStripMenuItem("Віджети");
+        _widgetsMenu = new ToolStripMenuItem("Widgets");
         menu.Items.Add(_widgetsMenu);
 
-        _photoMenu = new ToolStripMenuItem("Фото");
-        _refreshPhotoItem = new ToolStripMenuItem("Оновити фото", null, (_, _) => _onRefreshPhoto?.Invoke())
+        _photoMenu = new ToolStripMenuItem("Photo");
+        _refreshPhotoItem = new ToolStripMenuItem("Refresh Photo", null, (_, _) => _onRefreshPhoto?.Invoke())
         {
             Enabled = _onRefreshPhoto is not null
         };
-        _pickPhotoFolderItem = new ToolStripMenuItem("Обрати папку...", null, (_, _) => _onPickPhotoFolder?.Invoke())
+        _pickPhotoFolderItem = new ToolStripMenuItem("Pick Folder...", null, (_, _) => _onPickPhotoFolder?.Invoke())
         {
             Enabled = _onPickPhotoFolder is not null
         };
@@ -78,9 +79,10 @@ public sealed class TrayIconController : IDisposable
         _photoMenu.DropDownItems.Add(_pickPhotoFolderItem);
         menu.Items.Add(_photoMenu);
 
-        _themeMenu = new ToolStripMenuItem("Тема");
-        foreach (var themeName in AvailableThemes)
+        _themeMenu = new ToolStripMenuItem("Theme");
+        foreach (var preset in ThemePresets.All)
         {
+            var themeName = preset.Name;
             var themeItem = new ToolStripMenuItem(themeName)
             {
                 Tag = themeName
@@ -100,14 +102,37 @@ public sealed class TrayIconController : IDisposable
         }
         menu.Items.Add(_themeMenu);
 
+        _layoutMenu = new ToolStripMenuItem("Layout");
+        foreach (var presetName in layoutPresetNames ?? [])
+        {
+            var layoutItem = new ToolStripMenuItem(presetName)
+            {
+                Tag = presetName
+            };
+
+            layoutItem.Click += (_, _) =>
+            {
+                if (_isBuildingMenu || layoutItem.Tag is not string name)
+                    return;
+
+                UpdateActiveLayoutPreset(name);
+                _onSelectLayoutPreset?.Invoke(name);
+            };
+
+            _layoutItems.Add(layoutItem);
+            _layoutMenu.DropDownItems.Add(layoutItem);
+        }
+        _layoutMenu.Enabled = _layoutItems.Count > 0 && _onSelectLayoutPreset is not null;
+        menu.Items.Add(_layoutMenu);
+
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Показати всі", null, (_, _) => _onSetAllGroupsVisibility(true));
-        menu.Items.Add("Сховати всі", null, (_, _) => _onSetAllGroupsVisibility(false));
-        menu.Items.Add("Скинути позиції", null, (_, _) => _onResetPosition());
+        menu.Items.Add("Show All", null, (_, _) => _onSetAllGroupsVisibility(true));
+        menu.Items.Add("Hide All", null, (_, _) => _onSetAllGroupsVisibility(false));
+        menu.Items.Add("Reset Positions", null, (_, _) => _onResetPosition());
 
         menu.Items.Add(new ToolStripSeparator());
 
-        _pauseItem = new ToolStripMenuItem("Пауза")
+        _pauseItem = new ToolStripMenuItem("Pause")
         {
             CheckOnClick = true,
             Checked = _isManuallyPaused()
@@ -120,7 +145,7 @@ public sealed class TrayIconController : IDisposable
         menu.Items.Add(_pauseItem);
 
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Вихід", null, (_, _) => _onExit());
+        menu.Items.Add("Exit", null, (_, _) => _onExit());
 
         _notifyIcon = new NotifyIcon
         {
@@ -132,6 +157,7 @@ public sealed class TrayIconController : IDisposable
 
         UpdateGroups(groups);
         UpdateActiveTheme(activeThemeName);
+        UpdateActiveLayoutPreset(activeLayoutPresetName);
     }
 
     public void UpdatePhotoActionsAvailability(bool hasPhotoWidget)
@@ -192,6 +218,26 @@ public sealed class TrayIconController : IDisposable
             {
                 var itemName = item.Tag as string ?? item.Text ?? string.Empty;
                 item.Checked = string.Equals(itemName, themeName, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        finally
+        {
+            _isBuildingMenu = false;
+        }
+    }
+
+    public void UpdateActiveLayoutPreset(string? presetName)
+    {
+        if (_disposed) return;
+
+        _isBuildingMenu = true;
+        try
+        {
+            foreach (var item in _layoutItems)
+            {
+                var itemName = item.Tag as string ?? item.Text ?? string.Empty;
+                item.Checked = !string.IsNullOrWhiteSpace(presetName) &&
+                               string.Equals(itemName, presetName, StringComparison.OrdinalIgnoreCase);
             }
         }
         finally
