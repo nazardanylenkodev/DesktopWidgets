@@ -14,14 +14,47 @@ public sealed record NowPlayingSnapshot(
     bool CanSeek,
     TimeSpan Position,
     TimeSpan Duration,
-    BitmapImage? Thumbnail);
+    BitmapImage? Thumbnail)
+{
+    public static NowPlayingSnapshot Empty { get; } = new(
+        HasSession: false,
+        SourceApp: string.Empty,
+        Title: "Нічого не грає",
+        Artist: string.Empty,
+        IsPlaying: false,
+        CanSeek: false,
+        Position: TimeSpan.Zero,
+        Duration: TimeSpan.Zero,
+        Thumbnail: null);
+}
 
 public sealed class NowPlayingService : IDisposable
 {
+    private readonly object _snapshotLock = new();
+    private NowPlayingSnapshot _currentSnapshot = NowPlayingSnapshot.Empty;
+
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _currentSession;
 
+    public NowPlayingSnapshot CurrentSnapshot
+    {
+        get
+        {
+            lock (_snapshotLock)
+                return _currentSnapshot;
+        }
+    }
+
     public event Action<NowPlayingSnapshot>? SnapshotChanged;
+
+    public void SubscribeAndReplay(Action<NowPlayingSnapshot> handler, out NowPlayingSnapshot initialSnapshot)
+    {
+        lock (_snapshotLock)
+        {
+            SnapshotChanged += handler;
+            initialSnapshot = _currentSnapshot;
+        }
+    }
 
     public async Task StartAsync()
     {
@@ -105,13 +138,20 @@ public sealed class NowPlayingService : IDisposable
     private void OnSessionChanged(GlobalSystemMediaTransportControlsSession sender, object args) =>
         _ = PublishSnapshotAsync();
 
+    private void PublishSnapshot(NowPlayingSnapshot snapshot)
+    {
+        lock (_snapshotLock)
+            _currentSnapshot = snapshot;
+
+        SnapshotChanged?.Invoke(snapshot);
+    }
+
     private async Task PublishSnapshotAsync()
     {
         var session = _currentSession;
         if (session is null)
         {
-            SnapshotChanged?.Invoke(new NowPlayingSnapshot(
-                false, "", "Нічого не грає", "", false, false, TimeSpan.Zero, TimeSpan.Zero, null));
+            PublishSnapshot(NowPlayingSnapshot.Empty);
             return;
         }
 
@@ -132,7 +172,7 @@ public sealed class NowPlayingService : IDisposable
         var title = string.IsNullOrWhiteSpace(props?.Title) ? "Без назви" : props.Title;
         var artist = props?.Artist ?? string.Empty;
 
-        SnapshotChanged?.Invoke(new NowPlayingSnapshot(
+        PublishSnapshot(new NowPlayingSnapshot(
             true, sourceApp, title, artist, isPlaying, canSeek, position, duration, thumb));
     }
 

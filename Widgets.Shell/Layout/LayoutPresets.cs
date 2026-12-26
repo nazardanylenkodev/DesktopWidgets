@@ -30,22 +30,78 @@ public static class LayoutPresets
                ?? All[0];
     }
 
+    private static WidgetGroupLayout CreateControlsGroup(
+        ThemeConfig theme,
+        double left,
+        double top,
+        double width = 185,
+        double height = 175,
+        double spacing = 12) =>
+        new(
+            Id: "controls-group",
+            Left: left,
+            Top: top,
+            Width: width,
+            Height: height,
+            Theme: theme,
+            Orientation: "Horizontal",
+            Spacing: spacing,
+            Widgets: [new WidgetInstanceConfig("controls-1", "controls")]);
+
+    private static WidgetGroupLayout CreateWeatherGroup(
+        ThemeConfig theme,
+        double left,
+        double top,
+        double width = 260,
+        double height = 112,
+        double spacing = 12) =>
+        new(
+            Id: "weather-group",
+            Left: left,
+            Top: top,
+            Width: width,
+            Height: height,
+            Theme: theme,
+            Orientation: "Vertical",
+            Spacing: spacing,
+            Widgets: [new WidgetInstanceConfig("weather-1", "weather")]);
+
+    private static WidgetGroupLayout CreateEqualizerGroup(
+        ThemeConfig theme,
+        double left,
+        double top,
+        double width = 260,
+        double height = 104,
+        double spacing = 8) =>
+        new(
+            Id: "equalizer-group",
+            Left: left,
+            Top: top,
+            Width: width,
+            Height: height,
+            Theme: theme,
+            Orientation: "Vertical",
+            Spacing: spacing,
+            Widgets: [new WidgetInstanceConfig("equalizer-1", "equalizer")]);
+
     private static IReadOnlyList<WidgetGroupLayout> BuildBentoGrid(ThemeConfig theme, Rect area)
     {
         const double margin = 16;
         const double gap = 10;
 
-        
         double leftWidth = Math.Min(258, Math.Max(160, (area.Width - margin * 2 - gap) * 0.49));
         double rightWidth = Math.Min(260, Math.Max(160, area.Width - margin * 2 - gap - leftWidth));
         double totalWidth = leftWidth + gap + rightWidth;
 
         const double photoHeight = 222;
         const double mediaHeight = 139;
+        const double equalizerHeight = 104;
         const double clockHeight = 96;
         const double notesHeight = 189;
+        const double controlsHeight = 175;
+        const double weatherHeight = 112;
 
-        double leftColumnHeight = photoHeight + gap + mediaHeight + gap + clockHeight; 
+        double leftColumnHeight = photoHeight + gap + mediaHeight + gap + clockHeight;
         double todoHeight = leftColumnHeight;
 
         double leftX = area.Left + margin;
@@ -55,59 +111,65 @@ public static class LayoutPresets
         double yMedia = yPhoto + photoHeight + gap;
         double yClock = yMedia + mediaHeight + gap;
         double yNotes = yPhoto + leftColumnHeight + gap;
+        double yControls = yNotes + notesHeight + gap;
+        double yWeather = yControls + controlsHeight + gap;
+        double yEqualizer = yWeather + weatherHeight + gap;
 
         return
         [
             new(
-            Id: "photo-group",
-            Left: leftX,
-            Top: yPhoto,
-            Width: leftWidth,
-            Height: photoHeight,
-            Theme: theme,
-            Orientation: "Vertical",
-            Spacing: 0,
-            Widgets: [new WidgetInstanceConfig("photo-1", "photo")]),
-        new(
-            Id: "media-group",
-            Left: leftX,
-            Top: yMedia,
-            Width: leftWidth,
-            Height: mediaHeight,
-            Theme: theme,
-            Orientation: "Vertical",
-            Spacing: gap,
-            Widgets: [new WidgetInstanceConfig("media-1", "media")]),
-        new(
-            Id: "clock-group",
-            Left: leftX,
-            Top: yClock,
-            Width: leftWidth,
-            Height: clockHeight,
-            Theme: theme,
-            Orientation: "Vertical",
-            Spacing: gap,
-            Widgets: [new WidgetInstanceConfig("clock-1", "clock")]),
-        new(
-            Id: "todo-group",
-            Left: rightX,
-            Top: yPhoto,
-            Width: rightWidth,
-            Height: todoHeight,
-            Theme: theme,
-            Orientation: "Vertical",
-            Spacing: gap,
-            Widgets: [new WidgetInstanceConfig("todo-1", "todo")]),
-        new(
-            Id: "notes-group",
-            Left: leftX,
-            Top: yNotes,
-            Width: totalWidth,
-            Height: notesHeight,
-            Theme: theme,
-            Orientation: "Vertical",
-            Spacing: gap,
-            Widgets: [new WidgetInstanceConfig("notes-1", "notes")])
+                Id: "photo-group",
+                Left: leftX,
+                Top: yPhoto,
+                Width: leftWidth,
+                Height: photoHeight,
+                Theme: theme,
+                Orientation: "Vertical",
+                Spacing: 0,
+                Widgets: [new WidgetInstanceConfig("photo-1", "photo")]),
+            new(
+                Id: "media-group",
+                Left: leftX,
+                Top: yMedia,
+                Width: leftWidth,
+                Height: mediaHeight,
+                Theme: theme,
+                Orientation: "Vertical",
+                Spacing: gap,
+                Widgets: [new WidgetInstanceConfig("media-1", "media")]),
+            new(
+                Id: "clock-group",
+                Left: leftX,
+                Top: yClock,
+                Width: leftWidth,
+                Height: clockHeight,
+                Theme: theme,
+                Orientation: "Vertical",
+                Spacing: gap,
+                Widgets: [new WidgetInstanceConfig("clock-1", "clock")]),
+            new(
+                Id: "todo-group",
+                Left: rightX,
+                Top: yPhoto,
+                Width: rightWidth,
+                Height: todoHeight,
+                Theme: theme,
+                Orientation: "Vertical",
+                Spacing: gap,
+                Widgets: [new WidgetInstanceConfig("todo-1", "todo")]),
+            new(
+                Id: "notes-group",
+                Left: leftX,
+                Top: yNotes,
+                Width: totalWidth,
+                Height: notesHeight,
+                Theme: theme,
+                Orientation: "Vertical",
+                Spacing: gap,
+                Widgets: [new WidgetInstanceConfig("notes-1", "notes")]),
+            CreateControlsGroup(theme, leftX, yControls, width: 185, height: controlsHeight, spacing: gap),
+            CreateWeatherGroup(theme, leftX, yWeather, width: totalWidth, height: weatherHeight, spacing: gap),
+            CreateEqualizerGroup(theme, leftX, yEqualizer, width: totalWidth, height: equalizerHeight, spacing: gap)
         ];
     }
 
@@ -116,6 +178,10 @@ public static class LayoutPresets
         const double margin = 24;
         const double gap = 16;
         double rightX = Math.Max(area.Left + margin, area.Right - 320 - margin);
+        double mediaTop = area.Top + margin;
+        double photoTop = mediaTop + 165 + gap;
+        double equalizerTop = photoTop + 260 + gap;
+        double controlsTop = equalizerTop + 104 + gap;
 
         return
         [
@@ -149,10 +215,17 @@ public static class LayoutPresets
                 Orientation: "Vertical",
                 Spacing: gap,
                 Widgets: [new WidgetInstanceConfig("todo-1", "todo")]),
+            CreateWeatherGroup(
+                theme,
+                left: area.Left + margin + 260 + gap,
+                top: area.Top + margin + 366 + gap,
+                width: 300,
+                height: 112,
+                spacing: gap),
             new(
                 Id: "media-group",
                 Left: rightX,
-                Top: area.Top + margin,
+                Top: mediaTop,
                 Width: 320,
                 Height: 165,
                 Theme: theme,
@@ -162,13 +235,15 @@ public static class LayoutPresets
             new(
                 Id: "photo-group",
                 Left: rightX,
-                Top: area.Top + margin + 165 + gap,
+                Top: photoTop,
                 Width: 320,
                 Height: 260,
                 Theme: theme,
                 Orientation: "Vertical",
                 Spacing: 0,
-                Widgets: [new WidgetInstanceConfig("photo-1", "photo")])
+                Widgets: [new WidgetInstanceConfig("photo-1", "photo")]),
+            CreateEqualizerGroup(theme, rightX, equalizerTop, width: 320, height: 104, spacing: gap),
+            CreateControlsGroup(theme, rightX, controlsTop)
         ];
     }
 
@@ -179,6 +254,10 @@ public static class LayoutPresets
         double panelWidth = Math.Clamp(area.Width * 0.24, 300, 420);
         double photoHeight = Math.Clamp(area.Height * 0.48, 280, 520);
         double rightX = Math.Max(area.Left + margin, area.Right - panelWidth - margin);
+        double leftTodoTop = area.Top + margin + 130 + gap + 180 + gap;
+        double mediaTop = area.Top + margin + photoHeight + gap;
+        double equalizerTop = mediaTop + 170 + gap;
+        double controlsTop = equalizerTop + 104 + gap;
 
         return
         [
@@ -195,13 +274,14 @@ public static class LayoutPresets
             new(
                 Id: "media-group",
                 Left: rightX,
-                Top: area.Top + margin + photoHeight + gap,
+                Top: mediaTop,
                 Width: panelWidth,
                 Height: 170,
                 Theme: theme,
                 Orientation: "Vertical",
                 Spacing: gap,
                 Widgets: [new WidgetInstanceConfig("media-1", "media")]),
+            CreateEqualizerGroup(theme, rightX, equalizerTop, width: panelWidth, height: 104, spacing: gap),
             new(
                 Id: "clock-group",
                 Left: area.Left + margin,
@@ -225,13 +305,21 @@ public static class LayoutPresets
             new(
                 Id: "todo-group",
                 Left: area.Left + margin,
-                Top: area.Top + margin + 130 + gap + 180 + gap,
+                Top: leftTodoTop,
                 Width: 260,
                 Height: 220,
                 Theme: theme,
                 Orientation: "Vertical",
                 Spacing: gap,
-                Widgets: [new WidgetInstanceConfig("todo-1", "todo")])
+                Widgets: [new WidgetInstanceConfig("todo-1", "todo")]),
+            CreateWeatherGroup(
+                theme,
+                left: area.Left + margin,
+                top: leftTodoTop + 220 + gap,
+                width: 260,
+                height: 112,
+                spacing: gap),
+            CreateControlsGroup(theme, rightX, controlsTop)
         ];
     }
 
@@ -241,6 +329,9 @@ public static class LayoutPresets
         const double gap = 16;
         double todoHeight = Math.Max(260, area.Height - margin * 2 - 125 - gap);
         double rightX = Math.Max(area.Left + margin + 620, area.Right - 300 - margin);
+        double photoTop = area.Top + margin + 165 + gap;
+        double equalizerTop = photoTop + 220 + gap;
+        double controlsTop = equalizerTop + 104 + gap;
 
         return
         [
@@ -274,6 +365,13 @@ public static class LayoutPresets
                 Orientation: "Vertical",
                 Spacing: gap,
                 Widgets: [new WidgetInstanceConfig("notes-1", "notes")]),
+            CreateWeatherGroup(
+                theme,
+                left: area.Left + margin + 320 + gap,
+                top: area.Top + margin + 260 + gap,
+                width: 280,
+                height: 112,
+                spacing: gap),
             new(
                 Id: "media-group",
                 Left: rightX,
@@ -287,13 +385,15 @@ public static class LayoutPresets
             new(
                 Id: "photo-group",
                 Left: rightX,
-                Top: area.Top + margin + 165 + gap,
+                Top: photoTop,
                 Width: 300,
                 Height: 220,
                 Theme: theme,
                 Orientation: "Vertical",
                 Spacing: 0,
-                Widgets: [new WidgetInstanceConfig("photo-1", "photo")])
+                Widgets: [new WidgetInstanceConfig("photo-1", "photo")]),
+            CreateEqualizerGroup(theme, rightX, equalizerTop, width: 300, height: 104, spacing: gap),
+            CreateControlsGroup(theme, rightX, controlsTop)
         ];
     }
 
@@ -303,6 +403,8 @@ public static class LayoutPresets
         const double gap = 16;
         double rightX = Math.Max(area.Left + margin, area.Right - 240 - margin);
         double bottomY = Math.Max(area.Top + margin, area.Bottom - 150 - margin);
+        double rightTodoTop = area.Top + margin + 115 + gap + 160 + gap;
+        double equalizerTop = Math.Max(area.Top + margin, bottomY - 104 - gap);
 
         return
         [
@@ -326,6 +428,7 @@ public static class LayoutPresets
                 Orientation: "Vertical",
                 Spacing: gap,
                 Widgets: [new WidgetInstanceConfig("media-1", "media")]),
+            CreateEqualizerGroup(theme, area.Left + margin, equalizerTop, width: 300, height: 104, spacing: gap),
             new(
                 Id: "notes-group",
                 Left: rightX,
@@ -339,13 +442,20 @@ public static class LayoutPresets
             new(
                 Id: "todo-group",
                 Left: rightX,
-                Top: area.Top + margin + 115 + gap + 160 + gap,
+                Top: rightTodoTop,
                 Width: 240,
                 Height: 190,
                 Theme: theme,
                 Orientation: "Vertical",
                 Spacing: gap,
                 Widgets: [new WidgetInstanceConfig("todo-1", "todo")]),
+            CreateWeatherGroup(
+                theme,
+                left: rightX,
+                top: rightTodoTop + 190 + gap,
+                width: 240,
+                height: 112,
+                spacing: gap),
             new(
                 Id: "photo-group",
                 Left: area.Left + margin,
@@ -355,7 +465,8 @@ public static class LayoutPresets
                 Theme: theme,
                 Orientation: "Vertical",
                 Spacing: 0,
-                Widgets: [new WidgetInstanceConfig("photo-1", "photo")])
+                Widgets: [new WidgetInstanceConfig("photo-1", "photo")]),
+            CreateControlsGroup(theme, area.Left + margin, area.Top + margin + 180 + gap)
         ];
     }
 }

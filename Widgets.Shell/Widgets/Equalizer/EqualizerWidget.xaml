@@ -1,0 +1,12 @@
+<UserControl x:Class="Widgets.Shell.Equalizer.EqualizerWidget"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             HorizontalAlignment="Stretch"
+             VerticalAlignment="Stretch"
+             MinHeight="48">
+	<Grid x:Name="BarsHost"
+          HorizontalAlignment="Stretch"
+          VerticalAlignment="Stretch"
+          Margin="2"
+          SizeChanged="BarsHost_SizeChanged" />
+</UserControl>

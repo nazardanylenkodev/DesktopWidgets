@@ -13,8 +13,9 @@
 	<Border x:Name="CardBorder"
             CornerRadius="16"
             Padding="14"
-            BorderThickness="1"
-            SnapsToDevicePixels="True">
+            BorderThickness="0"
+            SnapsToDevicePixels="True"
+            UseLayoutRounding="True">
 		<Border.Background>
 			<SolidColorBrush x:Name="BackgroundBrush" Color="#1E1E24" Opacity="0.72" />
 		</Border.Background>
@@ -27,9 +28,10 @@
 		</Border.BorderBrush>
 
 		<Grid x:Name="ContentLayer">
-			<ContentPresenter x:Name="WidgetHostContent" />
+			<ContentPresenter x:Name="WidgetHostContent"
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Stretch" />
 
-			
 			<Thumb x:Name="ResizeGripThumb"
                    Width="14"
                    Height="14"

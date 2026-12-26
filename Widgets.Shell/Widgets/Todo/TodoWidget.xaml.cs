@@ -75,9 +75,9 @@ public partial class TodoWidget : UserControl, IWidget
     {
         var palette = ThemePalette.FromTheme(theme);
 
+        TitleText.Foreground = palette.TextPrimaryBrush;
         NewTaskBox.Foreground = palette.TextPrimaryBrush;
         NewTaskBox.CaretBrush = palette.AccentBrush;
-        NewTaskBox.Background = palette.InputBackgroundBrush;
 
         NewTaskBox.ApplyTemplate();
         if (NewTaskBox.Template?.FindName("InputBorder", NewTaskBox) is Border inputBorder)
@@ -86,6 +86,15 @@ public partial class TodoWidget : UserControl, IWidget
             inputBorder.BorderBrush = palette.InputBorderBrush;
             inputBorder.CornerRadius = palette.InputCornerRadius;
         }
+    }
+
+    private void OnScrollViewerPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer sv || sv.ScrollableHeight <= 0)
+            return;
+
+        sv.ScrollToVerticalOffset(Math.Clamp(sv.VerticalOffset - e.Delta * 0.4, 0, sv.ScrollableHeight));
+        e.Handled = true;
     }
 
     private void OnAddClick(object sender, RoutedEventArgs e) => AddTaskFromInput();

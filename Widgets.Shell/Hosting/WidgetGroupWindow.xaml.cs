@@ -21,6 +21,8 @@ public partial class WidgetGroupWindow : Window
 
     private bool _autoSizeEnabled = true;
     private bool _fullBleedContent;
+    private bool _isSizeLocked;
+    private Thickness? _lockedCardPadding;
 
     public event Action? UserResized;
 
@@ -40,7 +42,11 @@ public partial class WidgetGroupWindow : Window
         };
     }
 
-    public void SetContent(UIElement content) => WidgetHostContent.Content = content;
+    public void SetContent(UIElement content)
+    {
+        DetachFromVisualParent(content);
+        WidgetHostContent.Content = content;
+    }
 
     public void SetFullBleedContent(bool enabled)
     {
@@ -52,19 +58,7 @@ public partial class WidgetGroupWindow : Window
             ResizeGripThumb.Margin = new Thickness(0, 0, 4, 4);
             System.Windows.Controls.Panel.SetZIndex(ResizeGripThumb, 10);
 
-            if (WidgetHostContent.Content is System.Windows.Controls.Panel panel)
-            {
-                foreach (UIElement child in panel.Children)
-                {
-                    if (child is FrameworkElement fe)
-                    {
-                        fe.Margin = new Thickness(0);
-                        fe.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
-                        fe.VerticalAlignment = System.Windows.VerticalAlignment.Stretch;
-                    }
-                }
-            }
-
+            ApplyFullBleedLayout();
             ApplyContentClip();
         }
         else
@@ -72,38 +66,88 @@ public partial class WidgetGroupWindow : Window
             ContentLayer.Clip = null;
             ResizeGripThumb.Margin = new Thickness(0, 0, -8, -8);
             System.Windows.Controls.Panel.SetZIndex(ResizeGripThumb, 0);
-            CardBorder.Padding = new Thickness(14);
+            CardBorder.Padding = _isSizeLocked && _lockedCardPadding.HasValue
+                ? _lockedCardPadding.Value
+                : new Thickness(14);
+        }
+
+        if (_isSizeLocked)
+            ResizeGripThumb.Visibility = Visibility.Collapsed;
+    }
+
+    private void ApplyFullBleedLayout()
+    {
+        if (!_fullBleedContent)
+            return;
+
+        WidgetHostContent.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
+        WidgetHostContent.VerticalAlignment = VerticalAlignment.Stretch;
+
+        if (WidgetHostContent.Content is FrameworkElement rootElement)
+        {
+            rootElement.Margin = new Thickness(0);
+            rootElement.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
+            rootElement.VerticalAlignment = VerticalAlignment.Stretch;
+        }
+
+        if (WidgetHostContent.Content is System.Windows.Controls.Panel panel)
+        {
+            foreach (UIElement child in panel.Children)
+            {
+                if (child is FrameworkElement fe)
+                {
+                    fe.Margin = new Thickness(0);
+                    fe.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
+                    fe.VerticalAlignment = VerticalAlignment.Stretch;
+                }
+            }
         }
     }
 
     public void SetWidgets(IEnumerable<UIElement> elements, Orientation orientation, double spacing)
     {
         var list = elements.ToList();
+        WidgetHostContent.Content = null;
 
-        if (_fullBleedContent && list.Count == 1)
+        if (list.Count == 1 && (orientation == Orientation.Vertical || _fullBleedContent))
         {
-            var grid = new Grid();
-            if (list[0] is FrameworkElement fe)
+            var grid = new Grid
+            {
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
+
+            var single = list[0];
+            DetachFromVisualParent(single);
+            if (single is FrameworkElement fe)
             {
                 fe.Margin = new Thickness(0);
                 fe.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
-                fe.VerticalAlignment = System.Windows.VerticalAlignment.Stretch;
+                fe.VerticalAlignment = VerticalAlignment.Stretch;
             }
-            grid.Children.Add(list[0]);
+
+            grid.Children.Add(single);
             WidgetHostContent.Content = grid;
             return;
         }
 
         var panel = new StackPanel
         {
-            Orientation = orientation
+            Orientation = orientation,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch
         };
 
         for (int i = 0; i < list.Count; i++)
         {
             var el = list[i];
+            DetachFromVisualParent(el);
             if (el is FrameworkElement fe)
             {
+                fe.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
+                fe.VerticalAlignment = orientation == Orientation.Vertical && list.Count == 1
+                    ? VerticalAlignment.Stretch
+                    : VerticalAlignment.Top;
                 fe.Margin = orientation == Orientation.Vertical
                     ? new Thickness(0, 0, 0, i < list.Count - 1 ? spacing : 0)
                     : new Thickness(0, 0, i < list.Count - 1 ? spacing : 0, 0);
@@ -114,8 +158,29 @@ public partial class WidgetGroupWindow : Window
         WidgetHostContent.Content = panel;
     }
 
+    private static void DetachFromVisualParent(UIElement element)
+    {
+        if (VisualTreeHelper.GetParent(element) is System.Windows.Controls.Panel parentPanel)
+        {
+            parentPanel.Children.Remove(element);
+        }
+        else if (VisualTreeHelper.GetParent(element) is Decorator parentDecorator &&
+                 ReferenceEquals(parentDecorator.Child, element))
+        {
+            parentDecorator.Child = null;
+        }
+        else if (VisualTreeHelper.GetParent(element) is ContentPresenter parentPresenter &&
+                 ReferenceEquals(parentPresenter.Content, element))
+        {
+            parentPresenter.Content = null;
+        }
+    }
+
     public void ConfigureSizing(bool autoSize, double width, double height)
     {
+        if (_isSizeLocked)
+            return;
+
         _autoSizeEnabled = autoSize;
 
         if (_autoSizeEnabled)
@@ -132,6 +197,29 @@ public partial class WidgetGroupWindow : Window
         }
     }
 
+    public void SetFixedSize(double width, double height, Thickness? cardPadding = null)
+    {
+        _isSizeLocked = true;
+        _autoSizeEnabled = false;
+        _lockedCardPadding = cardPadding;
+
+        SizeToContent = SizeToContent.Manual;
+        ResizeMode = ResizeMode.NoResize;
+
+        Width = width;
+        Height = height;
+        MinWidth = width;
+        MaxWidth = width;
+        MinHeight = height;
+        MaxHeight = height;
+
+        if (cardPadding.HasValue)
+            CardBorder.Padding = cardPadding.Value;
+
+        ResizeGripThumb.IsEnabled = false;
+        ResizeGripThumb.Visibility = Visibility.Collapsed;
+    }
+
     public void ApplyTheme(ThemeConfig theme)
     {
         var palette = ThemePalette.FromTheme(theme, _fullBleedContent);
@@ -141,7 +229,9 @@ public partial class WidgetGroupWindow : Window
         BackgroundBrush.Opacity = Math.Clamp(theme.BackgroundOpacity, 0.0, 1.0);
 
         Foreground = palette.TextPrimaryBrush;
-        CardBorder.Padding = palette.CardPadding;
+        CardBorder.Padding = _isSizeLocked && _lockedCardPadding.HasValue
+            ? _lockedCardPadding.Value
+            : palette.CardPadding;
         CardBorder.BorderThickness = new Thickness(palette.BorderThickness);
 
         GlassBorderBrush.GradientStops[0].Color = palette.BorderTopBrush.Color;
@@ -165,6 +255,12 @@ public partial class WidgetGroupWindow : Window
 
     private void OnResizeStarted(object sender, DragStartedEventArgs e)
     {
+        if (_isSizeLocked)
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (_autoSizeEnabled)
         {
             double currentHeight = ActualHeight > 0 ? ActualHeight : 160;
@@ -176,6 +272,9 @@ public partial class WidgetGroupWindow : Window
 
     private void OnResizeGripDelta(object sender, DragDeltaEventArgs e)
     {
+        if (_isSizeLocked)
+            return;
+
         Width = Math.Max(MinWidth, Width + e.HorizontalChange);
         Height = Math.Max(MinHeight, Height + e.VerticalChange);
         UserResized?.Invoke();
@@ -206,7 +305,6 @@ public partial class WidgetGroupWindow : Window
         }
         catch
         {
-            
         }
         return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallbackHex));
     }

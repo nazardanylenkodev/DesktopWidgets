@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Widgets.Core.Abstractions;
 using Widgets.Core.Models;
+using Widgets.Shell.Equalizer;
 using Widgets.Shell.Hosting;
 using Widgets.Shell.Layout;
 using Widgets.Shell.Lifecycle;
@@ -15,6 +15,7 @@ using Widgets.Shell.RandomPhoto;
 using Widgets.Shell.Settings;
 using Widgets.Shell.Themes;
 using Widgets.Shell.Tray;
+using Widgets.Shell.Weather;
 
 namespace Widgets.Shell;
 
@@ -26,6 +27,7 @@ public partial class App : Application, IWidgetHost
         "crash.log");
 
     private readonly LayoutStore _layoutStore = new();
+    private readonly WeatherSettingsStore _weatherSettingsStore = new();
     private readonly NowPlayingService _nowPlayingService = new();
     private readonly WidgetFactory _widgetFactory;
     private readonly DispatcherTimer _saveDebounceTimer;
@@ -44,6 +46,7 @@ public partial class App : Application, IWidgetHost
     private bool _manualPause;
     private bool _isShuttingDown;
     private bool _isApplyingLayoutPreset;
+    private WeatherService? _weatherService;
 
     public App()
     {
@@ -90,6 +93,7 @@ public partial class App : Application, IWidgetHost
             : ShellLayoutState.Default.Groups;
 
         BuildGroups(groups);
+        _activeLayoutPresetName = DetectActiveLayoutPresetName();
 
         var activeThemeName = ResolveActiveThemeName();
         var activeTheme = ThemePresets.All.FirstOrDefault(t =>
@@ -104,27 +108,78 @@ public partial class App : Application, IWidgetHost
             _pauseCoordinator.Register(widget);
         _pauseCoordinator.Start();
 
+        RebuildWeatherService();
+
         _trayIcon = new TrayIconController(
             tooltip: "DesktopWidgets",
-            groups: BuildTrayGroupItems(),
-            activeThemeName: activeTheme.Name,
-            isManuallyPaused: () => _manualPause,
-            onTogglePause: ToggleManualPause,
-            onResetPosition: ResetWindowPositions,
-            onToggleGroupVisibility: SetGroupVisibility,
-            onSetAllGroupsVisibility: SetAllGroupsVisibility,
-            onSelectTheme: SetTheme,
-            onExit: ExitApplication,
-            onRefreshPhoto: RefreshPhotoFromTray,
-            onPickPhotoFolder: PickPhotoFolderFromTray,
-            layoutPresetNames: LayoutPresets.All.Select(p => p.Name).ToArray(),
-            activeLayoutPresetName: _activeLayoutPresetName,
-            onSelectLayoutPreset: ApplyLayoutPreset,
-            onOpenSettings: OpenSettingsWindow);
-
-        _trayIcon.UpdatePhotoActionsAvailability(FindPhotoWidget() is not null);
+            onOpenControls: OpenSettingsWindow,
+            onExit: ExitApplication);
 
         SaveAllLayouts();
+    }
+
+    private void RebuildWeatherService()
+    {
+        _weatherService?.Dispose();
+        _weatherService = null;
+
+        if (_isShuttingDown)
+            return;
+
+        var weatherWidgets = _allWidgets.OfType<WeatherWidget>().ToList();
+        if (weatherWidgets.Count == 0)
+            return;
+
+        var savedWeather = _weatherSettingsStore.Load();
+        var apiKey = WeatherSettingsStore.UnprotectApiKey(savedWeather.ProtectedApiKeyBase64);
+
+        _weatherService = new WeatherService(
+            onSnapshot: snapshot =>
+            {
+                foreach (var widget in weatherWidgets)
+                    widget.SetWeather(snapshot);
+            },
+            options: new WeatherServiceOptions(
+                Latitude: savedWeather.Latitude,
+                Longitude: savedWeather.Longitude,
+                LocationName: savedWeather.LocationName,
+                RefreshInterval: TimeSpan.FromMinutes(20),
+                ApiKey: apiKey),
+            onLog: Log);
+
+        _weatherService.SetPaused(_manualPause);
+        _weatherService.Start();
+    }
+
+    private string DetectActiveLayoutPresetName()
+    {
+        var currentKinds = _groupOrder
+            .Select(id => _groups.TryGetValue(id, out var g) ? g.Widgets : null)
+            .Where(w => w is { Count: > 0 })
+            .Select(w => w![0].Kind.Trim().ToLowerInvariant())
+            .OrderBy(k => k, StringComparer.Ordinal)
+            .ToArray();
+
+        if (currentKinds.Length > 0)
+        {
+            var workArea = SystemParameters.WorkArea;
+            var fallbackTheme = ThemePresets.DarkGlass;
+
+            foreach (var preset in LayoutPresets.All)
+            {
+                var sampleGroups = preset.Factory(fallbackTheme, workArea);
+                var sampleKinds = sampleGroups
+                    .Select(g => g.Widgets is { Count: > 0 } ? g.Widgets[0].Kind.Trim().ToLowerInvariant() : string.Empty)
+                    .Where(k => !string.IsNullOrEmpty(k))
+                    .OrderBy(k => k, StringComparer.Ordinal)
+                    .ToArray();
+
+                if (sampleKinds.SequenceEqual(currentKinds))
+                    return preset.Name;
+            }
+        }
+
+        return LayoutPresets.All.FirstOrDefault()?.Name ?? "Default";
     }
 
     private void BuildGroups(IEnumerable<WidgetGroupLayout> groups)
@@ -142,9 +197,10 @@ public partial class App : Application, IWidgetHost
                 ? rawGroup.Widgets
                 : [new WidgetInstanceConfig($"{rawGroup.Id}-clock", "clock")];
 
-            var orientation = Enum.TryParse<Orientation>(rawGroup.Orientation, ignoreCase: true, out var parsedOrientation)
+            var orientation = Enum.TryParse<System.Windows.Controls.Orientation>(
+                rawGroup.Orientation, ignoreCase: true, out var parsedOrientation)
                 ? parsedOrientation
-                : Orientation.Vertical;
+                : System.Windows.Controls.Orientation.Vertical;
 
             double spacing = rawGroup.Spacing >= 0 ? rawGroup.Spacing : 12;
             double width = rawGroup.Width > 0 ? rawGroup.Width : 280;
@@ -168,8 +224,38 @@ public partial class App : Application, IWidgetHost
             _groups[group.Id] = group;
             _groupOrder.Add(group.Id);
 
-            bool autoSize = !HasSingleFillWidget(widgetConfigs) && height <= 180;
-            _groupAutoSize[group.Id] = autoSize;
+            bool isControlsGroup = widgetConfigs.Any(w =>
+                w.Kind.Trim().ToLowerInvariant() is "controls" or "controls-panel" or "brightness-volume");
+
+            bool isTodoGroup = widgetConfigs.Any(w =>
+                w.Kind.Trim().ToLowerInvariant() is "todo");
+
+            if (isControlsGroup)
+            {
+                width = 184;
+                height = 184;
+                (safeLeft, safeTop) = ClampToVirtualScreen(rawGroup.Left, rawGroup.Top, width, height);
+                group = group with
+                {
+                    Left = safeLeft,
+                    Top = safeTop,
+                    Width = width,
+                    Height = height
+                };
+                _groups[group.Id] = group;
+            }
+            else if (isTodoGroup && height < 240)
+            {
+                height = Math.Max(height, 260);
+                (safeLeft, safeTop) = ClampToVirtualScreen(rawGroup.Left, rawGroup.Top, width, height);
+                group = group with
+                {
+                    Left = safeLeft,
+                    Top = safeTop,
+                    Height = height
+                };
+                _groups[group.Id] = group;
+            }
 
             var groupWidgets = new List<IWidget>(widgetConfigs.Count);
             var uiElements = new List<UIElement>(widgetConfigs.Count);
@@ -189,8 +275,16 @@ public partial class App : Application, IWidgetHost
 
             _groupWidgets[group.Id] = groupWidgets;
 
-            bool isSinglePhotoGroup =
-                groupWidgets.Count == 1 && groupWidgets[0] is RandomPhotoWidget;
+            bool isSingleFullBleedGroup =
+                groupWidgets.Count == 1 &&
+                groupWidgets[0] is RandomPhotoWidget or EqualizerWidget;
+
+            bool autoSize = !isControlsGroup &&
+                            !isTodoGroup &&
+                            !isSingleFullBleedGroup &&
+                            !HasSingleFillWidget(widgetConfigs) &&
+                            height <= 180;
+            _groupAutoSize[group.Id] = autoSize;
 
             var groupId = group.Id;
             var windowTheme = ResolveEffectiveGroupTheme(group);
@@ -201,9 +295,12 @@ public partial class App : Application, IWidgetHost
             };
 
             window.ApplyTheme(windowTheme);
-            window.SetFullBleedContent(isSinglePhotoGroup);
+            window.SetFullBleedContent(isSingleFullBleedGroup);
             window.SetWidgets(uiElements, orientation, spacing);
             window.ConfigureSizing(autoSize, width, height);
+
+            if (isControlsGroup)
+                window.SetFixedSize(width, height);
 
             window.UserResized += () =>
             {
@@ -251,6 +348,9 @@ public partial class App : Application, IWidgetHost
             _pauseCoordinator?.Dispose();
             _pauseCoordinator = null;
 
+            _weatherService?.Dispose();
+            _weatherService = null;
+
             var presetGroups = preset.Factory(activeTheme, SystemParameters.WorkArea);
             BuildGroups(presetGroups);
             ApplyApplicationThemeResources(activeTheme);
@@ -273,10 +373,7 @@ public partial class App : Application, IWidgetHost
                 _pauseCoordinator.Register(widget);
             _pauseCoordinator.Start();
 
-            _trayIcon?.UpdateGroups(BuildTrayGroupItems());
-            _trayIcon?.UpdateActiveTheme(activeTheme.Name);
-            _trayIcon?.UpdateActiveLayoutPreset(preset.Name);
-            _trayIcon?.UpdatePhotoActionsAvailability(FindPhotoWidget() is not null);
+            RebuildWeatherService();
 
             RefreshSettingsWindowIfOpen();
             SaveAllLayouts();
@@ -299,6 +396,7 @@ public partial class App : Application, IWidgetHost
 
         if (_settingsWindow is { IsLoaded: true })
         {
+            _settingsWindow.ApplyHubOptions(BuildHubOptions());
             _settingsWindow.Activate();
             return;
         }
@@ -306,21 +404,41 @@ public partial class App : Application, IWidgetHost
         _settingsWindow = new SettingsWindow(
             items: BuildWidgetEditorItems(),
             onChanged: ApplyWidgetAppearance,
-            onResetGroup: ResetGroupAppearance);
+            onResetGroup: ResetGroupAppearance,
+            hubOptions: BuildHubOptions());
 
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
+        _settingsWindow.Activate();
     }
 
-    private void RefreshSettingsWindowIfOpen()
+    private SettingsHubOptions BuildHubOptions() => new(
+        Themes: ThemePresets.All.Select(t => t.Name).ToArray(),
+        CurrentTheme: ResolveActiveThemeName(),
+        LayoutPresets: LayoutPresets.All.Select(p => p.Name).ToArray(),
+        ActiveLayoutPreset: _activeLayoutPresetName,
+        Groups: BuildTrayGroupItems(),
+        IsPaused: _manualPause,
+        HasPhotoWidget: FindPhotoWidget() is not null,
+        OnThemeChanged: SetTheme,
+        OnLayoutPresetChanged: ApplyLayoutPreset,
+        OnGroupVisibilityChanged: SetGroupVisibility,
+        OnSetAllGroupsVisibility: SetAllGroupsVisibility,
+        OnResetPositions: ResetWindowPositions,
+        OnTogglePause: ToggleManualPause,
+        OnRefreshPhoto: RefreshPhotoFromTray,
+        OnPickPhotoFolder: PickPhotoFolderFromTray,
+        OnResetAll: ResetAllGroupAppearances,
+        OnExit: ExitApplication,
+        OnWeatherSettingsSaved: _ => RebuildWeatherService());
+
+    private void RefreshSettingsWindowIfOpen(string? preferredGroupId = null)
     {
         if (_settingsWindow is not { IsLoaded: true })
             return;
 
-        var refreshed = BuildWidgetEditorItems();
-        _settingsWindow.WidgetList.ItemsSource = refreshed;
-        if (refreshed.Count > 0)
-            _settingsWindow.WidgetList.SelectedIndex = 0;
+        _settingsWindow.ReplaceItems(BuildWidgetEditorItems(), preferredGroupId);
+        _settingsWindow.ApplyHubOptions(BuildHubOptions());
     }
 
     private List<WidgetEditorItem> BuildWidgetEditorItems()
@@ -368,6 +486,7 @@ public partial class App : Application, IWidgetHost
         _groups[item.GroupId] = updatedGroup;
 
         var effectiveTheme = ResolveEffectiveGroupTheme(updatedGroup);
+        bool shouldResumeGroup = false;
 
         if (_windows.TryGetValue(item.GroupId, out var window))
         {
@@ -377,6 +496,8 @@ public partial class App : Application, IWidgetHost
             {
                 if (!window.IsVisible)
                     window.Show();
+
+                shouldResumeGroup = !_manualPause && !PauseCoordinator.IsWindowOccluded(window);
             }
             else
             {
@@ -395,12 +516,31 @@ public partial class App : Application, IWidgetHost
             }
         }
 
-        _trayIcon?.UpdateGroups(BuildTrayGroupItems());
         _pauseCoordinator?.Evaluate();
+
+        if (shouldResumeGroup)
+            ResumeGroupWidgets(item.GroupId);
+
         ScheduleSaveLayout();
     }
 
+    private void ResetAllGroupAppearances()
+    {
+        foreach (var groupId in _groupOrder.ToList())
+            ResetGroupAppearanceCore(groupId, saveImmediately: false);
+
+        RefreshSettingsWindowIfOpen();
+        _pauseCoordinator?.Evaluate();
+        SaveAllLayouts();
+    }
+
     private void ResetGroupAppearance(string groupId)
+    {
+        ResetGroupAppearanceCore(groupId, saveImmediately: true);
+        RefreshSettingsWindowIfOpen(groupId);
+    }
+
+    private void ResetGroupAppearanceCore(string groupId, bool saveImmediately)
     {
         if (!_groups.TryGetValue(groupId, out var group))
             return;
@@ -436,18 +576,9 @@ public partial class App : Application, IWidgetHost
             }
         }
 
-        if (_settingsWindow is { IsLoaded: true })
-        {
-            var refreshed = BuildWidgetEditorItems();
-            _settingsWindow.WidgetList.ItemsSource = refreshed;
-            var idx = refreshed.FindIndex(x => x.GroupId == groupId);
-            if (idx >= 0)
-                _settingsWindow.WidgetList.SelectedIndex = idx;
-        }
-
-        _trayIcon?.UpdateGroups(BuildTrayGroupItems());
         _pauseCoordinator?.Evaluate();
-        ScheduleSaveLayout();
+        if (saveImmediately)
+            ScheduleSaveLayout();
     }
 
     private static ThemeConfig ResolveEffectiveGroupTheme(WidgetGroupLayout group)
@@ -490,7 +621,7 @@ public partial class App : Application, IWidgetHost
             {
                 try
                 {
-                    var color = (Color)ColorConverter.ConvertFromString(appearance.TextHex);
+                    var color = (System.Windows.Media.Color)ColorConverter.ConvertFromString(appearance.TextHex);
                     var brush = new SolidColorBrush(color);
                     brush.Freeze();
                     element.SetValue(System.Windows.Controls.Control.ForegroundProperty, brush);
@@ -525,7 +656,7 @@ public partial class App : Application, IWidgetHost
             return false;
 
         var kind = configs[0].Kind.Trim().ToLowerInvariant();
-        return kind is "photo" or "randomphoto" or "media" or "mediaplayer";
+        return kind is "photo" or "randomphoto" or "media" or "mediaplayer" or "equalizer" or "eq";
     }
 
     private string ResolveActiveThemeName()
@@ -552,11 +683,24 @@ public partial class App : Application, IWidgetHost
         Resources["WidgetThumbFillBrush"] = palette.IsLight
             ? palette.TextPrimaryBrush
             : CreateFrozenWhiteBrush();
+        Resources["WidgetScrollTrackBrush"] = CreateFrozenAlphaBrush(
+            palette.TextPrimaryColor, palette.IsLight ? (byte)0x16 : (byte)0x12);
+        Resources["WidgetScrollThumbBrush"] = CreateFrozenAlphaBrush(
+            palette.TextPrimaryColor, palette.IsLight ? (byte)0x45 : (byte)0x38);
+        Resources["WidgetScrollThumbHoverBrush"] = CreateFrozenAlphaBrush(
+            palette.AccentColor, 0xB8);
     }
 
     private static SolidColorBrush CreateFrozenWhiteBrush()
     {
         var brush = new SolidColorBrush(Colors.White);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static SolidColorBrush CreateFrozenAlphaBrush(Color color, byte alpha)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
         brush.Freeze();
         return brush;
     }
@@ -589,7 +733,7 @@ public partial class App : Application, IWidgetHost
             }
         }
 
-        _trayIcon?.UpdateActiveTheme(theme.Name);
+        RefreshSettingsWindowIfOpen();
         SaveAllLayouts();
     }
 
@@ -641,7 +785,7 @@ public partial class App : Application, IWidgetHost
         if (!SetGroupVisibilityCore(groupId, isVisible))
             return;
 
-        _trayIcon?.UpdateGroups(BuildTrayGroupItems());
+        RefreshSettingsWindowIfOpen(groupId);
         _pauseCoordinator?.Evaluate();
         SaveAllLayouts();
     }
@@ -658,7 +802,7 @@ public partial class App : Application, IWidgetHost
         if (!anyChanged)
             return;
 
-        _trayIcon?.UpdateGroups(BuildTrayGroupItems());
+        RefreshSettingsWindowIfOpen();
         _pauseCoordinator?.Evaluate();
         SaveAllLayouts();
     }
@@ -691,6 +835,7 @@ public partial class App : Application, IWidgetHost
     private void ToggleManualPause()
     {
         _manualPause = !_manualPause;
+        _weatherService?.SetPaused(_manualPause);
 
         if (_manualPause)
         {
@@ -718,6 +863,9 @@ public partial class App : Application, IWidgetHost
 
             _trayIcon?.UpdateTooltip("DesktopWidgets");
         }
+
+        if (_settingsWindow is { IsLoaded: true })
+            _settingsWindow.ApplyHubOptions(BuildHubOptions());
     }
 
     private void ResetWindowPositions()
@@ -801,7 +949,10 @@ public partial class App : Application, IWidgetHost
                 "notes" => "Notes",
                 "todo" => "To-Do",
                 "media" => "Media Player",
-                "photo" => "Random Photo",
+                "photo" or "randomphoto" => "Random Photo",
+                "weather" => "Weather",
+                "equalizer" or "eq" => "Equalizer",
+                "controls" or "controls-panel" or "brightness-volume" => "Controls",
                 _ => group.Id
             };
         }
@@ -822,6 +973,9 @@ public partial class App : Application, IWidgetHost
 
         _isShuttingDown = true;
         _saveDebounceTimer.Stop();
+
+        _weatherService?.Dispose();
+        _weatherService = null;
 
         if (_settingsWindow is not null)
         {

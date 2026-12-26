@@ -5,84 +5,97 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         mc:Ignorable="d"
-        Title="Customize Widgets"
-        Width="680"
-        Height="460"
-        MinWidth="580"
-        MinHeight="400"
+        Title="DesktopWidgets — Control &amp; Customize"
+        Width="780"
+        Height="540"
+        MinWidth="640"
+        MinHeight="460"
         WindowStartupLocation="CenterScreen"
         Background="#111318"
         Foreground="#F8FAFC">
 
-    <Window.Resources>
-        <SolidColorBrush x:Key="PanelBrush" Color="#181B22" />
-        <SolidColorBrush x:Key="BorderBrushSoft" Color="#2A2F3A" />
-        <SolidColorBrush x:Key="MutedBrush" Color="#94A3B8" />
-        <SolidColorBrush x:Key="InputBrush" Color="#0E1015" />
-        <SolidColorBrush x:Key="HoverBrush" Color="#232834" />
+	<Window.Resources>
+		<SolidColorBrush x:Key="PanelBrush" Color="#181B22" />
+		<SolidColorBrush x:Key="BorderBrushSoft" Color="#2A2F3A" />
+		<SolidColorBrush x:Key="MutedBrush" Color="#94A3B8" />
+		<SolidColorBrush x:Key="InputBrush" Color="#0E1015" />
+		<SolidColorBrush x:Key="HoverBrush" Color="#232834" />
+		<SolidColorBrush x:Key="AccentBrush" Color="#7C5CFF" />
+		<SolidColorBrush x:Key="ScrollThumbBrush" Color="#3A4254" />
+		<SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#525D75" />
 
-        <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#F8FAFC" />
-        </Style>
+		<Style TargetType="TextBlock">
+			<Setter Property="Foreground" Value="#F8FAFC" />
+		</Style>
 
-        <Style TargetType="TextBox">
-            <Setter Property="Background" Value="{StaticResource InputBrush}" />
-            <Setter Property="Foreground" Value="#F8FAFC" />
-            <Setter Property="CaretBrush" Value="#F8FAFC" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushSoft}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="8,5" />
-        </Style>
+		<Style TargetType="TextBox">
+			<Setter Property="Background" Value="{StaticResource InputBrush}" />
+			<Setter Property="Foreground" Value="#F8FAFC" />
+			<Setter Property="CaretBrush" Value="#F8FAFC" />
+			<Setter Property="BorderBrush" Value="{StaticResource BorderBrushSoft}" />
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="Padding" Value="8,5" />
+		</Style>
 
-        <Style TargetType="ComboBoxItem">
-            <Setter Property="Background" Value="{StaticResource InputBrush}" />
-            <Setter Property="Foreground" Value="#F8FAFC" />
-            <Setter Property="Padding" Value="8,6" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBoxItem">
-                        <Border x:Name="ItemBorder"
+		<Style TargetType="ComboBoxItem">
+			<Setter Property="Background" Value="{StaticResource InputBrush}" />
+			<Setter Property="Foreground" Value="#F8FAFC" />
+			<Setter Property="Padding" Value="8,6" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="ComboBoxItem">
+						<Border x:Name="ItemBorder"
                                 Background="{TemplateBinding Background}"
                                 Padding="{TemplateBinding Padding}">
-                            <ContentPresenter />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource HoverBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="#2D3748" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+							<ContentPresenter />
+						</Border>
+						<ControlTemplate.Triggers>
+							<Trigger Property="IsHighlighted" Value="True">
+								<Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource HoverBrush}" />
+							</Trigger>
+							<Trigger Property="IsSelected" Value="True">
+								<Setter TargetName="ItemBorder" Property="Background" Value="#2D3748" />
+							</Trigger>
+						</ControlTemplate.Triggers>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
 
-        <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="{StaticResource InputBrush}" />
-            <Setter Property="Foreground" Value="#F8FAFC" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushSoft}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="8,5" />
-            <Setter Property="SnapsToDevicePixels" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBox">
-                        <Grid>
-                            <Border x:Name="MainBorder"
+		<Style TargetType="ComboBox">
+			<Setter Property="Background" Value="{StaticResource InputBrush}" />
+			<Setter Property="Foreground" Value="#F8FAFC" />
+			<Setter Property="BorderBrush" Value="{StaticResource BorderBrushSoft}" />
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="Padding" Value="8,5" />
+			<Setter Property="SnapsToDevicePixels" Value="True" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="ComboBox">
+						<Grid>
+							<Border x:Name="MainBorder"
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
                                     CornerRadius="6">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="28" />
-                                    </Grid.ColumnDefinitions>
+								<Grid>
+									<Grid.ColumnDefinitions>
+										<ColumnDefinition Width="*" />
+										<ColumnDefinition Width="28" />
+									</Grid.ColumnDefinitions>
 
-                                    <TextBox x:Name="PART_EditableTextBox"
+									<ContentPresenter x:Name="ContentSite"
+                                                      Grid.Column="0"
+                                                      Content="{TemplateBinding SelectionBoxItem}"
+                                                      ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                      Margin="{TemplateBinding Padding}"
+                                                      VerticalAlignment="Center"
+                                                      HorizontalAlignment="Left"
+                                                      IsHitTestVisible="False" />
+
+									<TextBox x:Name="PART_EditableTextBox"
                                              Grid.Column="0"
+                                             Visibility="Collapsed"
                                              Background="Transparent"
                                              Foreground="#F8FAFC"
                                              CaretBrush="#F8FAFC"
@@ -92,259 +105,451 @@
                                              Focusable="True"
                                              IsReadOnly="{TemplateBinding IsReadOnly}" />
 
-                                    <ToggleButton x:Name="ToggleButton"
+									<ToggleButton x:Name="ToggleButton"
                                                   Grid.Column="1"
                                                   Background="Transparent"
                                                   BorderThickness="0"
                                                   Focusable="False"
                                                   ClickMode="Press"
                                                   IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
-                                        <ToggleButton.Template>
-                                            <ControlTemplate TargetType="ToggleButton">
-                                                <Border Background="Transparent">
-                                                    <Path Data="M 0 0 L 4 4 L 8 0 Z"
+										<ToggleButton.Template>
+											<ControlTemplate TargetType="ToggleButton">
+												<Border Background="Transparent">
+													<Path Data="M 0 0 L 4 4 L 8 0 Z"
                                                           Fill="{StaticResource MutedBrush}"
                                                           HorizontalAlignment="Center"
                                                           VerticalAlignment="Center" />
-                                                </Border>
-                                            </ControlTemplate>
-                                        </ToggleButton.Template>
-                                    </ToggleButton>
-                                </Grid>
-                            </Border>
+												</Border>
+											</ControlTemplate>
+										</ToggleButton.Template>
+									</ToggleButton>
+								</Grid>
+							</Border>
 
-                            <Popup x:Name="PART_Popup"
+							<Popup x:Name="PART_Popup"
                                    Placement="Bottom"
                                    IsOpen="{TemplateBinding IsDropDownOpen}"
                                    AllowsTransparency="True"
                                    Focusable="False"
                                    PopupAnimation="Fade">
-                                <Border Background="{StaticResource InputBrush}"
+								<Border Background="{StaticResource InputBrush}"
                                         BorderBrush="{StaticResource BorderBrushSoft}"
                                         BorderThickness="1"
                                         CornerRadius="6"
                                         Margin="0,4,0,0"
                                         MinWidth="{TemplateBinding ActualWidth}">
-                                    <ScrollViewer MaxHeight="200" SnapsToDevicePixels="True">
-                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
-                                    </ScrollViewer>
-                                </Border>
-                            </Popup>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="MainBorder" Property="BorderBrush" Value="#475569" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+									<ScrollViewer MaxHeight="200" SnapsToDevicePixels="True">
+										<ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+									</ScrollViewer>
+								</Border>
+							</Popup>
+						</Grid>
+						<ControlTemplate.Triggers>
+							<Trigger Property="IsEditable" Value="True">
+								<Setter TargetName="ContentSite" Property="Visibility" Value="Collapsed" />
+								<Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible" />
+							</Trigger>
+							<Trigger Property="IsMouseOver" Value="True">
+								<Setter TargetName="MainBorder" Property="BorderBrush" Value="#475569" />
+							</Trigger>
+						</ControlTemplate.Triggers>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
 
-        <Style TargetType="Button">
-            <Setter Property="Background" Value="#232834" />
-            <Setter Property="Foreground" Value="#F8FAFC" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushSoft}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="12,6" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="BtnBorder"
+		<Style x:Key="DarkScrollBarThumb" TargetType="Thumb">
+			<Setter Property="OverridesDefaultStyle" Value="True" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="Thumb">
+						<Border x:Name="ThumbBorder"
+                                Background="{StaticResource ScrollThumbBrush}"
+                                CornerRadius="4"
+                                Margin="2" />
+						<ControlTemplate.Triggers>
+							<Trigger Property="IsMouseOver" Value="True">
+								<Setter TargetName="ThumbBorder" Property="Background" Value="{StaticResource ScrollThumbHoverBrush}" />
+							</Trigger>
+							<Trigger Property="IsDragging" Value="True">
+								<Setter TargetName="ThumbBorder" Property="Background" Value="{StaticResource AccentBrush}" />
+							</Trigger>
+						</ControlTemplate.Triggers>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+
+		<Style TargetType="ScrollBar">
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="Width" Value="10" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="ScrollBar">
+						<Border Background="Transparent" CornerRadius="5">
+							<Track x:Name="PART_Track"
+                                   IsDirectionReversed="True"
+                                   Margin="0,2">
+								<Track.Thumb>
+									<Thumb Style="{StaticResource DarkScrollBarThumb}" />
+								</Track.Thumb>
+							</Track>
+						</Border>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+
+		<Style x:Key="DarkSliderThumb" TargetType="Thumb">
+			<Setter Property="OverridesDefaultStyle" Value="True" />
+			<Setter Property="Width" Value="14" />
+			<Setter Property="Height" Value="14" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="Thumb">
+						<Ellipse x:Name="Grip"
+                                 Fill="{StaticResource AccentBrush}"
+                                 Stroke="#111318"
+                                 StrokeThickness="1.5" />
+						<ControlTemplate.Triggers>
+							<Trigger Property="IsMouseOver" Value="True">
+								<Setter TargetName="Grip" Property="Stroke" Value="#F8FAFC" />
+							</Trigger>
+						</ControlTemplate.Triggers>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+
+		<Style TargetType="Slider">
+			<Setter Property="Height" Value="22" />
+			<Setter Property="VerticalAlignment" Value="Center" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="Slider">
+						<Grid VerticalAlignment="Center">
+							<Border Height="4"
+                                    CornerRadius="2"
+                                    Background="{StaticResource BorderBrushSoft}" />
+							<Track x:Name="PART_Track">
+								<Track.Thumb>
+									<Thumb Style="{StaticResource DarkSliderThumb}" />
+								</Track.Thumb>
+							</Track>
+						</Grid>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+
+		<Style TargetType="Button">
+			<Setter Property="Background" Value="#232834" />
+			<Setter Property="Foreground" Value="#F8FAFC" />
+			<Setter Property="BorderBrush" Value="{StaticResource BorderBrushSoft}" />
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="Padding" Value="12,6" />
+			<Setter Property="Cursor" Value="Hand" />
+			<Setter Property="Template">
+				<Setter.Value>
+					<ControlTemplate TargetType="Button">
+						<Border x:Name="BtnBorder"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="6"
                                 Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#2E3546" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#1A1E28" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Window.Resources>
+							<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+						</Border>
+						<ControlTemplate.Triggers>
+							<Trigger Property="IsMouseOver" Value="True">
+								<Setter TargetName="BtnBorder" Property="Background" Value="#2E3546" />
+							</Trigger>
+							<Trigger Property="IsPressed" Value="True">
+								<Setter TargetName="BtnBorder" Property="Background" Value="#1A1E28" />
+							</Trigger>
+							<Trigger Property="IsEnabled" Value="False">
+								<Setter TargetName="BtnBorder" Property="Opacity" Value="0.45" />
+							</Trigger>
+						</ControlTemplate.Triggers>
+					</ControlTemplate>
+				</Setter.Value>
+			</Setter>
+		</Style>
+	</Window.Resources>
 
-    <Grid Margin="14">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="210" />
-            <ColumnDefinition Width="12" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+	<Grid Margin="14">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="12" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
 
-        <!-- Ліва колонка: список віджетів -->
-        <Border Grid.Column="0"
+		<!-- Верхня панель керування -->
+		<Border x:Name="AppControlBar"
+                Grid.Row="0"
                 Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource BorderBrushSoft}"
                 BorderThickness="1"
                 CornerRadius="10"
-                Padding="10">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top"
-                           Text="Widgets"
-                           FontSize="13"
-                           FontWeight="SemiBold"
-                           Margin="2,0,0,8" />
+                Padding="12,10"
+                Visibility="Collapsed">
+			<DockPanel LastChildFill="False">
+				<StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+					<TextBlock Text="Theme"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               Foreground="{StaticResource MutedBrush}"
+                               Margin="0,0,6,0" />
+					<ComboBox x:Name="ThemeBox"
+                              Width="140"
+                              IsEditable="False"
+                              Margin="0,0,12,0"
+                              SelectionChanged="ThemeBox_SelectionChanged" />
 
-                <ListBox x:Name="WidgetList"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         Foreground="#F8FAFC"
-                         SelectionChanged="WidgetList_SelectionChanged">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="4,6">
-                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding Kind}"
-                                           FontSize="11"
+					<TextBlock Text="Layout"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               Foreground="{StaticResource MutedBrush}"
+                               Margin="0,0,6,0" />
+					<ComboBox x:Name="LayoutBox"
+                              Width="150"
+                              IsEditable="False"
+                              Margin="0,0,14,0"
+                              SelectionChanged="LayoutBox_SelectionChanged" />
+
+					<CheckBox x:Name="LockLayoutCheckBox"
+                              Content="Pause all"
+                              Foreground="#F8FAFC"
+                              VerticalAlignment="Center"
+                              Click="LockLayout_Click" />
+				</StackPanel>
+
+				<StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+					<Button Content="Reset All"
+                            Margin="0,0,8,0"
+                            Click="ResetAll_Click" />
+					<Button Content="Exit App"
+                            Click="ExitApp_Click" />
+				</StackPanel>
+			</DockPanel>
+		</Border>
+
+		<!-- Основна двоколонкова сітка -->
+		<Grid Grid.Row="2">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="210" />
+				<ColumnDefinition Width="12" />
+				<ColumnDefinition Width="*" />
+			</Grid.ColumnDefinitions>
+
+			<!-- Ліва колонка: список віджетів -->
+			<Border Grid.Column="0"
+                    Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource BorderBrushSoft}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="10">
+				<DockPanel>
+					<TextBlock DockPanel.Dock="Top"
+                               Text="Widgets"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Margin="2,0,0,8" />
+
+					<ListBox x:Name="WidgetList"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Foreground="#F8FAFC"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             SelectionChanged="WidgetList_SelectionChanged">
+						<ListBox.ItemTemplate>
+							<DataTemplate>
+								<StackPanel Margin="4,6">
+									<TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+									<TextBlock Text="{Binding Kind}"
+                                               FontSize="11"
+                                               Foreground="{StaticResource MutedBrush}" />
+								</StackPanel>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+				</DockPanel>
+			</Border>
+
+			<!-- Права панель: властивості вибраного віджета -->
+			<Border Grid.Column="2"
+                    Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource BorderBrushSoft}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="16">
+				<DockPanel LastChildFill="False">
+					<CheckBox x:Name="VisibleCheckBox"
+                              DockPanel.Dock="Top"
+                              Content="Show widget group"
+                              Foreground="#F8FAFC"
+                              Margin="0,0,0,16"
+                              Click="Control_Changed" />
+
+					<!-- Шрифт і розмір -->
+					<Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="12" />
+							<ColumnDefinition Width="170" />
+						</Grid.ColumnDefinitions>
+
+						<StackPanel Grid.Column="0">
+							<TextBlock Text="Font Family" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4" />
+							<ComboBox x:Name="FontFamilyBox"
+                                      IsEditable="True"
+                                      SelectionChanged="Control_Changed">
+								<sys:String>Segoe UI</sys:String>
+								<sys:String>Cascadia Mono</sys:String>
+								<sys:String>Consolas</sys:String>
+								<sys:String>Bahnschrift</sys:String>
+							</ComboBox>
+						</StackPanel>
+
+						<StackPanel Grid.Column="2">
+							<Grid Margin="0,0,0,4">
+								<Grid.ColumnDefinitions>
+									<ColumnDefinition Width="*" />
+									<ColumnDefinition Width="Auto" />
+								</Grid.ColumnDefinitions>
+								<TextBlock Grid.Column="0" Text="Font Size" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0" />
+								<TextBlock Grid.Column="1"
+                                           Text="{Binding ElementName=FontSizeSlider, Path=Value, StringFormat={}{0:0}}"
+                                           FontSize="12"
                                            Foreground="{StaticResource MutedBrush}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </DockPanel>
-        </Border>
+							</Grid>
+							<Slider x:Name="FontSizeSlider"
+                                    Minimum="12"
+                                    Maximum="36"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    ValueChanged="Slider_ValueChanged" />
+						</StackPanel>
+					</Grid>
 
-        <!-- Права панель: властивості вибраного віджета -->
-        <Border Grid.Column="2"
-                Background="{StaticResource PanelBrush}"
-                BorderBrush="{StaticResource BorderBrushSoft}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="16">
-            <DockPanel LastChildFill="False">
-                <CheckBox x:Name="VisibleCheckBox"
-                          DockPanel.Dock="Top"
-                          Content="Show widget group"
-                          Foreground="#F8FAFC"
-                          Margin="0,0,0,16"
-                          Click="Control_Changed" />
-
-                <!-- Шрифт і розмір -->
-                <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="160" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Text="Font Family" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4" />
-                        <ComboBox x:Name="FontFamilyBox"
-                                  IsEditable="True"
-                                  SelectionChanged="Control_Changed">
-                            <sys:String>Segoe UI</sys:String>
-                            <sys:String>Cascadia Mono</sys:String>
-                            <sys:String>Consolas</sys:String>
-                            <sys:String>Bahnschrift</sys:String>
-                        </ComboBox>
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="2">
-                        <DockPanel Margin="0,0,0,4">
-                            <TextBlock Text="Font Size" FontSize="12" Foreground="{StaticResource MutedBrush}" />
-                            <TextBlock DockPanel.Dock="Right"
-                                       Text="{Binding ElementName=FontSizeSlider, Path=Value, StringFormat={}{0:0}}"
+					<!-- Прозорість -->
+					<StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+						<Grid Margin="0,0,0,4">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="*" />
+								<ColumnDefinition Width="Auto" />
+							</Grid.ColumnDefinitions>
+							<TextBlock Grid.Column="0" Text="Background Opacity" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0" />
+							<TextBlock Grid.Column="1"
+                                       Text="{Binding ElementName=OpacitySlider, Path=Value, StringFormat={}{0:P0}}"
                                        FontSize="12"
                                        Foreground="{StaticResource MutedBrush}" />
-                        </DockPanel>
-                        <Slider x:Name="FontSizeSlider"
-                                Minimum="12"
-                                Maximum="36"
-                                TickFrequency="1"
+						</Grid>
+						<Slider x:Name="OpacitySlider"
+                                Minimum="0.15"
+                                Maximum="1.0"
+                                TickFrequency="0.05"
                                 IsSnapToTickEnabled="True"
                                 ValueChanged="Slider_ValueChanged" />
-                    </StackPanel>
-                </Grid>
+					</StackPanel>
 
-                <!-- Прозорість -->
-                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-                    <DockPanel Margin="0,0,0,4">
-                        <TextBlock Text="Background Opacity" FontSize="12" Foreground="{StaticResource MutedBrush}" />
-                        <TextBlock DockPanel.Dock="Right"
-                                   Text="{Binding ElementName=OpacitySlider, Path=Value, StringFormat={}{0:P0}}"
-                                   FontSize="12"
-                                   Foreground="{StaticResource MutedBrush}" />
-                    </DockPanel>
-                    <Slider x:Name="OpacitySlider"
-                            Minimum="0.15"
-                            Maximum="1.0"
-                            TickFrequency="0.05"
-                            IsSnapToTickEnabled="True"
-                            ValueChanged="Slider_ValueChanged" />
-                </StackPanel>
+					<!-- Кольори фону та тексту -->
+					<Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="*" />
+							<ColumnDefinition Width="12" />
+							<ColumnDefinition Width="*" />
+						</Grid.ColumnDefinitions>
 
-                <!-- Кольори фону та тексту -->
-                <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+						<StackPanel Grid.Column="0">
+							<TextBlock Text="Background HEX" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4" />
+							<TextBox x:Name="BgHexBox" TextChanged="Box_TextChanged" />
+						</StackPanel>
 
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Text="Background HEX" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4" />
-                        <TextBox x:Name="BgHexBox" TextChanged="Box_TextChanged" />
-                    </StackPanel>
+						<StackPanel Grid.Column="2">
+							<TextBlock Text="Text HEX" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4" />
+							<TextBox x:Name="TextHexBox" TextChanged="Box_TextChanged" />
+						</StackPanel>
+					</Grid>
 
-                    <StackPanel Grid.Column="2">
-                        <TextBlock Text="Text HEX" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4" />
-                        <TextBox x:Name="TextHexBox" TextChanged="Box_TextChanged" />
-                    </StackPanel>
-                </Grid>
+					<!-- Варіанти годинника зі стрілочками -->
+					<StackPanel x:Name="ClockVariantPanel"
+                                DockPanel.Dock="Top"
+                                Visibility="Collapsed"
+                                Margin="0,0,0,14">
+						<TextBlock Text="Clock Style" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4" />
+						<Grid>
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="40" />
+								<ColumnDefinition Width="8" />
+								<ColumnDefinition Width="*" />
+								<ColumnDefinition Width="8" />
+								<ColumnDefinition Width="40" />
+							</Grid.ColumnDefinitions>
 
-                <!-- Варіанти годинника зі стрілочками -->
-                <StackPanel x:Name="ClockVariantPanel"
-                            DockPanel.Dock="Top"
-                            Visibility="Collapsed"
-                            Margin="0,0,0,14">
-                    <TextBlock Text="Clock Style" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,4" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="40" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="40" />
-                        </Grid.ColumnDefinitions>
+							<Button Grid.Column="0"
+                                    Content="◀"
+                                    Click="PrevClockVariant_Click" />
 
-                        <Button Grid.Column="0"
-                                Content="◀"
-                                Click="PrevClockVariant_Click" />
+							<Border Grid.Column="2"
+                                    Background="{StaticResource InputBrush}"
+                                    BorderBrush="{StaticResource BorderBrushSoft}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10,6">
+								<TextBlock x:Name="ClockVariantText"
+                                           Text="Classic"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontWeight="SemiBold" />
+							</Border>
 
-                        <Border Grid.Column="2"
-                                Background="{StaticResource InputBrush}"
-                                BorderBrush="{StaticResource BorderBrushSoft}"
-                                BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="10,6">
-                            <TextBlock x:Name="ClockVariantText"
-                                       Text="Classic"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       FontWeight="SemiBold" />
-                        </Border>
+							<Button Grid.Column="4"
+                                    Content="▶"
+                                    Click="NextClockVariant_Click" />
+						</Grid>
+					</StackPanel>
 
-                        <Button Grid.Column="4"
-                                Content="▶"
-                                Click="NextClockVariant_Click" />
-                    </Grid>
-                </StackPanel>
+					<!-- Кнопки дій унизу -->
+					<StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
+						<Button Content="Reset Overrides"
+                                Margin="0,0,8,0"
+                                Click="Reset_Click" />
+						<Button x:Name="PickPhotoFolderButton"
+                                Content="Pick Photo Folder..."
+                                Click="PickPhotoFolder_Click" />
+					</StackPanel>
 
-                <!-- Скидання перевизначень групи -->
-                <Button DockPanel.Dock="Bottom"
-                        HorizontalAlignment="Left"
-                        Content="Reset Overrides"
-                        Click="Reset_Click" />
-            </DockPanel>
-        </Border>
-    </Grid>
+					<StackPanel x:Name="WeatherSettingsPanel"
+                        Visibility="Collapsed"
+                        Margin="0,12,0,0">
+						<TextBlock Text="Weather API Key (optional)" FontWeight="SemiBold" Margin="0,0,0,4" />
+						<PasswordBox x:Name="WeatherApiKeyBox"
+                        PasswordChanged="WeatherApiKeyBox_PasswordChanged"
+                        Margin="0,0,0,8" />
+
+						<Grid Margin="0,0,0,8">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="*" />
+								<ColumnDefinition Width="8" />
+								<ColumnDefinition Width="90" />
+								<ColumnDefinition Width="8" />
+								<ColumnDefinition Width="90" />
+							</Grid.ColumnDefinitions>
+
+							<TextBox x:Name="WeatherCityBox" Grid.Column="0" ToolTip="City name" />
+							<TextBox x:Name="WeatherLatBox" Grid.Column="2" ToolTip="Latitude" />
+							<TextBox x:Name="WeatherLonBox" Grid.Column="4" ToolTip="Longitude" />
+						</Grid>
+
+						<StackPanel Orientation="Horizontal">
+							<Button Content="Save &amp; Refresh" Click="SaveWeatherSettings_Click" Padding="10,4" />
+							<Button Content="Clear Key" Click="ClearWeatherKey_Click" Margin="8,0,0,0" Padding="10,4" />
+						</StackPanel>
+					</StackPanel>
+				</DockPanel>
+			</Border>
+		</Grid>
+	</Grid>
 </Window>

@@ -1,93 +1,76 @@
 # DesktopWidgets
 
-**A lightweight, modular desktop widget suite for Windows 11 built with C# (.NET 8), WPF, and Win32 Interop.**
+Lightweight Windows 11 desktop widgets application built with **C# (.NET 8)**, **WPF**, and **Win32 Interop**. Designed as a low-overhead alternative for grouping widgets into containers, switching themes, applying layout presets, customizing widget appearance, persisting layouts, and pausing activity when windows are occluded.
 
-Designed to stay out of your way while keeping everyday utilities right on the desktop — featuring multi-group hosting, dynamic theming, layout presets, persistent state, tray controls, and occlusion-aware lifecycle management.
+> **Status:** Beta (`v0.1.0-beta.3`) — multi-group hosting, layout presets, `SettingsWindow`, tray controls, and core widgets are active; visual polish and edge-case tuning continue across beta releases.
 
-> **Status:** `v0.1.0-beta.2` — Beta release. Core multi-group hosting, dynamic themes, layout presets, tray controls, and built-in widgets are in place; visual polish and edge-case refinement are ongoing.
+## Project Metadata
 
-## Highlights
+```
+{
+  "title": "DesktopWidgets",
+  "language": "C#",
+  "category": "Desktop Apps / Windows 11",
+  "description": "Lightweight Windows 11 desktop widgets app built with .NET 8, WPF, and Win32 Interop, featuring multi-group containers, themes, persistent layouts, tray controls, and occlusion-aware auto-pause.",
+  "techStack": ["C#", ".NET 8", "WPF", "Win32 Interop", "Windows SMTC"],
+  "githubUrl": "https://github.com/nazardanilenko/DesktopWidgets"
+}
 
-* **Multi-Group Desktop Hosting** — Group one or more widgets inside independent `WidgetGroupWindow` containers with drag-to-move, resizing, optional auto-sizing, full-bleed media framing, and desktop-bottom z-order placement (`HWND_BOTTOM`, `WS_EX_TOOLWINDOW`).
-* **Occlusion-Aware Lifecycle** — `PauseCoordinator` checks window occlusion (including `DWMWA_CLOAKED`) and coordinates `OnPause()` / `OnResume()` so background timers, animations, and polling ease off when covered or hidden.
-* **Dynamic Theme System** — Switch themes on the fly via `WidgetStyles.xaml` (`DynamicResource`) and `ThemePresets` / `ThemePalette`, with built-in presets such as **Dark Glass**, **Liquid Glass**, **OLED Stealth**, **Aurora Neon**, **Warm Amber**, and **Nordic Frost**.
-* **Layout Presets** — Quickly rearrange groups from the system tray using `LayoutPresets` (such as **Bento Grid**, **Corner Stack**, **Media Focus**, **Productivity Dock**, and **Minimal HUD**).
-* **System Tray Control Center** — `TrayIconController` puts pause/resume, position resets, theme switching, layout presets, per-group visibility toggles, and quick photo actions a right-click away.
-* **Persistent State** — Group coordinates, dimensions, themes, orientation, spacing, and visibility flags are saved automatically to `%LocalAppData%\DesktopWidgets\layout.json`.
-
-## Built-In Widgets
-
-| Widget | Kind | Description | Key Details |
-| :--- | :--- | :--- | :--- |
-| **Clock** (`ClockWidget`) | `clock` | Clean clock and date display | Pauses/resumes cleanly with host lifecycle |
-| **Notes** (`NotesWidget`) | `notes` | Scratchpad for quick desktop notes | Local autosave on lifecycle/pause events |
-| **To-Do** (`TodoWidget`) | `todo` | Lightweight task checklist | Theme-aware input styling, checkboxes, and JSON persistence |
-| **Random Photo** (`RandomPhotoWidget`) | `photo` | Folder-based photo & media rotation | Supports full-bleed framing, folder picking, tray refresh, and pause/resume |
-| **Media Player** (`MediaPlayerWidget`) | `media` | Now-playing readout & transport controls | Windows SMTC integration, playback buttons, seek/volume sliders, and theme integration |
-
-## Architecture Overview
-
-```text
-DesktopWidgets/
-├── Widgets.sln
-├── Widgets.Core/                  # Contracts, models, and layout/theme definitions
-│   ├── Abstractions/              # IWidget, IWidgetHost
-│   └── Models/                    # Bounds, ThemeConfig, GroupConfig, WidgetGroupLayout, ShellLayoutState
-└── Widgets.Shell/                 # WPF desktop shell & built-in widgets
-    ├── Hosting/                   # WidgetGroupWindow, WidgetFactory
-    ├── Layout/                    # LayoutPresets
-    ├── Lifecycle/                 # PauseCoordinator & occlusion handling
-    ├── MediaPlayer/               # NowPlayingService (SMTC)
-    ├── Persistence/               # LayoutStore (%LocalAppData%\DesktopWidgets\layout.json)
-    ├── Themes/                    # ThemePresets, ThemePalette, WidgetStyles.xaml
-    ├── Tray/                      # TrayIconController
-    └── Widgets/                   # Clock, Notes, Todo, RandomPhoto, MediaPlayer
 ```
 
-## Requirements
+## Key Features
 
-* **OS:** Windows 10 / Windows 11 (x64)
-* **SDK:** [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-* **IDE (optional):** Visual Studio with *.NET desktop development* or VS Code with C# tooling
+* **Multi-Group Hosting:** Group widgets inside `WidgetGroupWindow` containers with drag-to-move support, layout presets (*Bento Grid*, *Corner Stack*, *Media Focus*, *Productivity Dock*, *Minimal HUD*), and virtual-screen clamping.
 
-## Getting Started
+* **Settings & Appearance:** `SettingsWindow` and `WidgetAppearanceConfig` provide live theme selection, layout preset switching, visibility toggles, and per-widget appearance settings.
 
-```powershell
-git clone https://github.com/nazardanylenkodev/DesktopWidgets.git
+* **Persistent Layouts:** Stores group coordinates, visibility, and theme state in `%LocalAppData%\DesktopWidgets\layout.json`.
+
+* **Occlusion-Aware Lifecycle:** Coordinates `OnPause()` and `OnResume()` transitions so occluded or background widgets reduce CPU and I/O usage.
+
+* **Free Weather Support:** Uses Open-Meteo (`api.open-meteo.com`) with no API key required for standard non-commercial usage, caching settings and weather data under `%LocalAppData%\DesktopWidgets\`.
+
+## Modules & Widgets
+
+| Component | Role | Status | 
+| ----- | ----- | ----- | 
+| `Widgets.Core` | Contracts, models, themes, and layout state definitions | Active | 
+| `Widgets.Shell` | WPF hosting, `WidgetFactory`, `LayoutStore`, `PauseCoordinator`, `SettingsWindow`, `TrayIconController` | Active | 
+| `ClockWidget` | Desktop clock and date display | Active | 
+| `NotesWidget` | Local notes with lifecycle-aware persistence | Active | 
+| `TodoWidget` | Task list with host-backed state persistence | Active | 
+| `RandomPhotoWidget` | Folder-backed photo rotation with pause/resume support | Active | 
+| `MediaPlayerWidget` | Media status and controls (Windows SMTC integration) | Active | 
+| `EqualizerWidget` | Audio/playback visualizer driven by `NowPlayingService` snapshots | Active | 
+| `WeatherWidget` | Weather forecast via Open-Meteo | Beta | 
+
+## Quick Start
+
+```
+git clone https://github.com/nazardanilenko/DesktopWidgets.git
 cd DesktopWidgets
 dotnet restore .\Widgets.sln
 dotnet build .\Widgets.sln -c Release
 dotnet run --project .\Widgets.Shell\Widgets.Shell.csproj -c Release
+
 ```
 
-### Standalone Executable (Optional)
+### Standalone Release Build (`win-x64`)
 
-To build a single self-contained `.exe` that runs without opening Visual Studio or installing the .NET runtime:
-
-```powershell
+```
 dotnet publish .\Widgets.Shell\Widgets.Shell.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\publish\win-x64
+Compress-Archive -Path .\publish\win-x64\* -DestinationPath .\DesktopWidgets-v0.1.0-beta.3-win-x64.zip -Force
+
 ```
 
-Or a smaller framework-dependent `.exe` if the .NET 8 Desktop Runtime is already installed:
+## Release & Storage Notes
 
-```powershell
-dotnet publish .\Widgets.Shell\Widgets.Shell.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o .\publish\framework-dependent
-```
+* Distribute binaries via **GitHub Releases** (`.zip` archives) and keep `bin/`, `obj/`, and `publish/` excluded from Git.
 
-### Configuration & Data
+* Configuration, caches, and crash/diagnostic logs live in `%LocalAppData%\DesktopWidgets\`.
 
-* Layout, theme, and visibility settings are stored in `%LocalAppData%\DesktopWidgets\layout.json`.
-* Generated build and publish folders (`bin/`, `obj/`, `publish/`) are ignored by Git.
-
-## Beta Notes & Roadmap
-
-* **Current Beta Scope:** Multi-monitor bounds clamping, tray menu toggles, and external media/SMTC quirks are still being refined across setups.
-* **Upcoming Polish:**
-  * Richer group and widget management directly from the tray menu
-  * Additional layout presets and multi-monitor snapping refinements
-  * Custom tray icon (`.ico`) and optional single-instance launch guard
-  * Screenshots and pre-built GitHub Release binaries
+* Weather data attribution: Open-Meteo (CC BY 4.0) when using the default public endpoint.
 
 ## License
 
-MIT 
+Add a `LICENSE` file (for example, MIT) to the repository root before publishing public builds.
