@@ -230,6 +230,9 @@ public partial class App : Application, IWidgetHost
             bool isTodoGroup = widgetConfigs.Any(w =>
                 w.Kind.Trim().ToLowerInvariant() is "todo");
 
+            bool isHabitsGroup = widgetConfigs.Any(w =>
+                w.Kind.Trim().ToLowerInvariant() is "habits" or "habit" or "habit-tracker");
+
             if (isControlsGroup)
             {
                 width = 184;
@@ -252,6 +255,20 @@ public partial class App : Application, IWidgetHost
                 {
                     Left = safeLeft,
                     Top = safeTop,
+                    Height = height
+                };
+                _groups[group.Id] = group;
+            }
+            else if (isHabitsGroup && height < 460)
+            {
+                width = Math.Max(width, 320);
+                height = Math.Max(height, 540);
+                (safeLeft, safeTop) = ClampToVirtualScreen(rawGroup.Left, rawGroup.Top, width, height);
+                group = group with
+                {
+                    Left = safeLeft,
+                    Top = safeTop,
+                    Width = width,
                     Height = height
                 };
                 _groups[group.Id] = group;
@@ -281,6 +298,7 @@ public partial class App : Application, IWidgetHost
 
             bool autoSize = !isControlsGroup &&
                             !isTodoGroup &&
+                            !isHabitsGroup &&
                             !isSingleFullBleedGroup &&
                             !HasSingleFillWidget(widgetConfigs) &&
                             height <= 180;
@@ -948,6 +966,7 @@ public partial class App : Application, IWidgetHost
                 "clock" => "Clock",
                 "notes" => "Notes",
                 "todo" => "To-Do",
+                "habits" or "habit" or "habit-tracker" => "Habits",
                 "media" => "Media Player",
                 "photo" or "randomphoto" => "Random Photo",
                 "weather" => "Weather",

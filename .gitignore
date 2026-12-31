@@ -39,3 +39,5 @@ desktop.ini
 # Test / publish outputs
 TestResults/
 publish/
+*.zip
+publish/

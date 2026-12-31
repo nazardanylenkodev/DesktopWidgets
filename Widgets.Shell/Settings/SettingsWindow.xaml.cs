@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -50,12 +52,26 @@ public partial class SettingsWindow : Window
         "Analog Wall"
     ];
 
+    private static readonly Dictionary<string, (string Label, string FileName, bool AllowClear)> StorageMap =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["habits"] = ("Habits Tracker", "habits.json", true),
+            ["habit"] = ("Habits Tracker", "habits.json", true),
+            ["habit-tracker"] = ("Habits Tracker", "habits.json", true),
+            ["todo"] = ("To-Do", "todo.json", true),
+            ["notes"] = ("Notes", "notes.json", true),
+            ["weather"] = ("Weather Settings", "weather-settings.json", true),
+            ["photo"] = ("Random Photo", "photo-settings.json", false),
+            ["randomphoto"] = ("Random Photo", "photo-settings.json", false)
+        };
+
     private readonly ObservableCollection<WidgetEditorItem> _items;
     private readonly Action<WidgetEditorItem> _onChanged;
     private readonly Action<string> _onResetGroup;
     private readonly WeatherSettingsStore _weatherSettingsStore = new();
 
     private SettingsHubOptions? _hubOptions;
+    private string? _currentStorageFileName;
     private bool _isSyncing;
     private bool _weatherKeyDirty;
 
@@ -169,11 +185,73 @@ public partial class SettingsWindow : Window
                 : Visibility.Collapsed;
 
             SyncWeatherPanel(item);
+            SyncStoragePanel(item);
         }
         finally
         {
             _isSyncing = false;
         }
+    }
+
+    private void SyncStoragePanel(WidgetEditorItem item)
+    {
+        var kind = item.Kind.Trim().ToLowerInvariant();
+        if (!StorageMap.TryGetValue(kind, out var meta))
+        {
+            _currentStorageFileName = null;
+            WidgetStoragePanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        _currentStorageFileName = meta.FileName;
+        StorageTitleText.Text = $"{meta.Label} Data";
+        ClearStorageDataButton.Visibility = meta.AllowClear ? Visibility.Visible : Visibility.Collapsed;
+        WidgetStoragePanel.Visibility = Visibility.Visible;
+
+        var path = GetStoragePath(meta.FileName);
+        StoragePathText.Text = File.Exists(path)
+            ? $"Storage: {path}"
+            : $"Storage: {path} (not created yet)";
+    }
+
+    private static string GetStoragePath(string fileName) =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "DesktopWidgets",
+            fileName);
+
+    private void OpenStorageFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = Path.GetDirectoryName(GetStoragePath(_currentStorageFileName ?? "habits.json"))!;
+        Directory.CreateDirectory(folder);
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = folder,
+            UseShellExecute = true
+        });
+    }
+
+    private void ClearStorageData_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_currentStorageFileName))
+            return;
+
+        var result = System.Windows.MessageBox.Show(
+            this,
+            $"Delete saved data file '{_currentStorageFileName}'?",
+            StorageTitleText.Text,
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (result != MessageBoxResult.Yes)
+            return;
+
+        var path = GetStoragePath(_currentStorageFileName);
+        if (File.Exists(path))
+            File.Delete(path);
+
+        if (Selected is not null)
+            SyncStoragePanel(Selected);
     }
 
     private void SyncWeatherPanel(WidgetEditorItem item)

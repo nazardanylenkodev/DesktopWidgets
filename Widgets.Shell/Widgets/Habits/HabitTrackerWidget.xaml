@@ -1,0 +1,262 @@
+<UserControl x:Class="Widgets.Shell.Habits.HabitTrackerWidget"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             HorizontalAlignment="Stretch"
+             VerticalAlignment="Stretch">
+    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="120" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="TitleText"
+			           Text="Habits"
+			           FontSize="14"
+			           FontWeight="SemiBold"
+			           VerticalAlignment="Center" />
+            <TextBlock x:Name="SelectedHabitBadge"
+			           Grid.Column="1"
+			           FontSize="11"
+			           Opacity="0.8"
+			           VerticalAlignment="Center" />
+        </Grid>
+
+        <Border x:Name="HabitsCard"
+		        Grid.Row="1"
+		        CornerRadius="10"
+		        Padding="10"
+		        BorderThickness="1"
+		        Margin="0,0,0,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="0" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,8" Panel.ZIndex="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox x:Name="NewHabitBox"
+					         Grid.Column="0"
+					         VerticalContentAlignment="Center"
+					         BorderThickness="0"
+					         Background="Transparent"
+					         KeyDown="OnNewHabitKeyDown">
+                        <TextBox.Template>
+                            <ControlTemplate TargetType="TextBox">
+                                <Border x:Name="InputBorder"
+								        CornerRadius="6"
+								        Padding="10,5"
+								        SnapsToDevicePixels="True"
+								        BorderThickness="1">
+                                    <ScrollViewer x:Name="PART_ContentHost"
+									              Focusable="False"
+									              HorizontalScrollBarVisibility="Hidden"
+									              VerticalScrollBarVisibility="Hidden" />
+                                </Border>
+                            </ControlTemplate>
+                        </TextBox.Template>
+                    </TextBox>
+
+                    <Button Grid.Column="1"
+					        Content="+"
+					        Width="28"
+					        Height="28"
+					        Margin="6,0,0,0"
+					        Style="{StaticResource WidgetIconButtonStyle}"
+					        Click="OnAddHabitClick" />
+                </Grid>
+
+                <ScrollViewer x:Name="HabitsScrollViewer"
+				              Grid.Row="1"
+				              Style="{StaticResource WidgetScrollViewerStyle}"
+				              VerticalScrollBarVisibility="Auto"
+				              HorizontalScrollBarVisibility="Disabled"
+				              CanContentScroll="False"
+				              PreviewMouseWheel="OnScrollViewerPreviewMouseWheel">
+                    <ItemsControl x:Name="HabitsList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,5"
+								        Padding="8,5"
+								        CornerRadius="7"
+								        Background="#14FFFFFF"
+								        MouseLeftButtonDown="OnSelectHabitClick"
+								        Tag="{Binding Id}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <CheckBox Grid.Column="0"
+										          IsChecked="{Binding IsCompletedToday, Mode=OneWay}"
+										          Style="{StaticResource WidgetCheckBoxStyle}"
+										          VerticalAlignment="Center"
+										          Tag="{Binding Id}"
+										          Click="OnToggleTodayClick" />
+
+                                        <TextBlock Grid.Column="1"
+										           Text="{Binding Title}"
+										           Margin="6,0"
+										           VerticalAlignment="Center"
+										           TextTrimming="CharacterEllipsis" />
+
+                                        <TextBlock Grid.Column="2"
+										           Text="{Binding CompletionPercent, StringFormat={}{0}%}"
+										           FontSize="11"
+										           Opacity="0.85"
+										           Margin="0,0,6,0"
+										           VerticalAlignment="Center" />
+
+                                        <Button Grid.Column="3"
+										        Content="×"
+										        Width="20"
+										        Height="20"
+										        Style="{StaticResource WidgetIconButtonStyle}"
+										        Tag="{Binding Id}"
+										        Click="OnDeleteHabitClick" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <Border x:Name="CalendarCard"
+		        Grid.Row="2"
+		        CornerRadius="10"
+		        Padding="10"
+		        BorderThickness="1"
+		        Margin="0,0,0,8">
+            <StackPanel>
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button Content="‹"
+					        Width="24"
+					        Height="24"
+					        Style="{StaticResource WidgetIconButtonStyle}"
+					        Click="OnPrevMonthClick" />
+                    <TextBlock x:Name="MonthTitleText"
+					           Grid.Column="1"
+					           HorizontalAlignment="Center"
+					           VerticalAlignment="Center"
+					           FontSize="12"
+					           FontWeight="SemiBold" />
+                    <Button Grid.Column="2"
+					        Content="›"
+					        Width="24"
+					        Height="24"
+					        Style="{StaticResource WidgetIconButtonStyle}"
+					        Click="OnNextMonthClick" />
+                </Grid>
+
+                <UniformGrid Columns="7" Margin="0,0,0,4">
+                    <TextBlock Text="Пн" HorizontalAlignment="Center" FontSize="10" Opacity="0.7" />
+                    <TextBlock Text="Вт" HorizontalAlignment="Center" FontSize="10" Opacity="0.7" />
+                    <TextBlock Text="Ср" HorizontalAlignment="Center" FontSize="10" Opacity="0.7" />
+                    <TextBlock Text="Чт" HorizontalAlignment="Center" FontSize="10" Opacity="0.7" />
+                    <TextBlock Text="Пт" HorizontalAlignment="Center" FontSize="10" Opacity="0.7" />
+                    <TextBlock Text="Сб" HorizontalAlignment="Center" FontSize="10" Opacity="0.7" />
+                    <TextBlock Text="Нд" HorizontalAlignment="Center" FontSize="10" Opacity="0.7" />
+                </UniformGrid>
+
+                <ItemsControl x:Name="CalendarGrid">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="7" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="1.5"
+							        Height="24"
+							        CornerRadius="5"
+							        BorderThickness="1"
+							        Background="{Binding CellBackground}"
+							        BorderBrush="{Binding CellBorder}"
+							        Cursor="Hand"
+							        MouseLeftButtonDown="OnDayCellClick">
+                                <TextBlock Text="{Binding DayText}"
+								           Foreground="{Binding TextBrush}"
+								           HorizontalAlignment="Center"
+								           VerticalAlignment="Center"
+								           FontSize="11" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock x:Name="StreakText"
+				           Margin="0,6,0,0"
+				           FontSize="11"
+				           Opacity="0.85" />
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="ProgressCard"
+		        Grid.Row="3"
+		        CornerRadius="10"
+		        Padding="10"
+		        BorderThickness="1">
+            <StackPanel>
+                <TextBlock x:Name="ProgressTitleText"
+				           Text="All-time progress"
+				           FontSize="12"
+				           FontWeight="SemiBold"
+				           Margin="0,0,0,6" />
+                <ItemsControl x:Name="ProgressList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,0,6">
+                                <DockPanel LastChildFill="False" Margin="0,0,0,2">
+                                    <TextBlock Text="{Binding Title}"
+									           DockPanel.Dock="Left"
+									           FontSize="11"
+									           TextTrimming="CharacterEllipsis"
+									           MaxWidth="170" />
+                                    <TextBlock DockPanel.Dock="Right"
+									           FontSize="11"
+									           Opacity="0.85">
+										<Run Text="{Binding CompletionPercent, Mode=OneWay}" />
+										<Run Text="% (" />
+										<Run Text="{Binding CompletedCount, Mode=OneWay}" />
+										<Run Text="/" />
+										<Run Text="{Binding TotalDays, Mode=OneWay}" />
+										<Run Text=")" />
+                                    </TextBlock>
+                                </DockPanel>
+                                <ProgressBar Height="6"
+								             Minimum="0"
+								             Maximum="100"
+								             Value="{Binding CompletionPercent, Mode=OneWay}"
+								             Background="#24FFFFFF"
+								             Foreground="{DynamicResource WidgetAccentBrush}"
+								             BorderThickness="0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

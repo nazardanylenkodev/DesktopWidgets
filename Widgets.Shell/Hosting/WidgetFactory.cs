@@ -3,6 +3,7 @@ using Widgets.Core.Models;
 using Widgets.Shell.Clocking;
 using Widgets.Shell.Controls;
 using Widgets.Shell.Equalizer;
+using Widgets.Shell.Habits;
 using Widgets.Shell.MediaPlayer;
 using Widgets.Shell.Notes;
 using Widgets.Shell.RandomPhoto;
@@ -27,6 +28,7 @@ public sealed class WidgetFactory
             "clock" => new ClockWidget(),
             "notes" => new NotesWidget(),
             "todo" => new TodoWidget(),
+            "habits" or "habit" or "habit-tracker" => new HabitTrackerWidget(),
             "media" => new MediaPlayerWidget(_nowPlayingService, ownsService: false),
             "photo" or "randomphoto" => new RandomPhotoWidget(),
             "weather" => new WeatherWidget(),

@@ -84,6 +84,24 @@ public static class LayoutPresets
             Spacing: spacing,
             Widgets: [new WidgetInstanceConfig("equalizer-1", "equalizer")]);
 
+    private static WidgetGroupLayout CreateHabitsGroup(
+        ThemeConfig theme,
+        double left,
+        double top,
+        double width = 320,
+        double height = 540,
+        double spacing = 10) =>
+        new(
+            Id: "habits-group",
+            Left: left,
+            Top: top,
+            Width: width,
+            Height: height,
+            Theme: theme,
+            Orientation: "Vertical",
+            Spacing: spacing,
+            Widgets: [new WidgetInstanceConfig("habits-1", "habits")]);
+
     private static IReadOnlyList<WidgetGroupLayout> BuildBentoGrid(ThemeConfig theme, Rect area)
     {
         const double margin = 16;
@@ -106,6 +124,7 @@ public static class LayoutPresets
 
         double leftX = area.Left + margin;
         double rightX = leftX + leftWidth + gap;
+        double habitsX = rightX + rightWidth + gap;
 
         double yPhoto = area.Top + margin;
         double yMedia = yPhoto + photoHeight + gap;
@@ -157,6 +176,7 @@ public static class LayoutPresets
                 Orientation: "Vertical",
                 Spacing: gap,
                 Widgets: [new WidgetInstanceConfig("todo-1", "todo")]),
+            CreateHabitsGroup(theme, habitsX, yPhoto, width: 320, height: 540, spacing: gap),
             new(
                 Id: "notes-group",
                 Left: leftX,
@@ -182,6 +202,7 @@ public static class LayoutPresets
         double photoTop = mediaTop + 165 + gap;
         double equalizerTop = photoTop + 260 + gap;
         double controlsTop = equalizerTop + 104 + gap;
+        double habitsX = area.Left + margin + 260 + gap + 300 + gap;
 
         return
         [
@@ -222,6 +243,7 @@ public static class LayoutPresets
                 width: 300,
                 height: 112,
                 spacing: gap),
+            CreateHabitsGroup(theme, habitsX, area.Top + margin, width: 320, height: 540, spacing: gap),
             new(
                 Id: "media-group",
                 Left: rightX,
@@ -258,6 +280,7 @@ public static class LayoutPresets
         double mediaTop = area.Top + margin + photoHeight + gap;
         double equalizerTop = mediaTop + 170 + gap;
         double controlsTop = equalizerTop + 104 + gap;
+        double habitsX = area.Left + margin + 260 + gap;
 
         return
         [
@@ -319,6 +342,7 @@ public static class LayoutPresets
                 width: 260,
                 height: 112,
                 spacing: gap),
+            CreateHabitsGroup(theme, habitsX, area.Top + margin, width: 320, height: 540, spacing: gap),
             CreateControlsGroup(theme, rightX, controlsTop)
         ];
     }
@@ -332,6 +356,8 @@ public static class LayoutPresets
         double photoTop = area.Top + margin + 165 + gap;
         double equalizerTop = photoTop + 220 + gap;
         double controlsTop = equalizerTop + 104 + gap;
+        double habitsX = area.Left + margin + 320 + gap;
+        double habitsY = area.Top + margin + 260 + gap + 112 + gap;
 
         return
         [
@@ -372,6 +398,7 @@ public static class LayoutPresets
                 width: 280,
                 height: 112,
                 spacing: gap),
+            CreateHabitsGroup(theme, habitsX, habitsY, width: 320, height: 540, spacing: gap),
             new(
                 Id: "media-group",
                 Left: rightX,
@@ -405,6 +432,7 @@ public static class LayoutPresets
         double bottomY = Math.Max(area.Top + margin, area.Bottom - 150 - margin);
         double rightTodoTop = area.Top + margin + 115 + gap + 160 + gap;
         double equalizerTop = Math.Max(area.Top + margin, bottomY - 104 - gap);
+        double habitsX = Math.Max(area.Left + margin, rightX - 320 - gap);
 
         return
         [
@@ -456,6 +484,7 @@ public static class LayoutPresets
                 width: 240,
                 height: 112,
                 spacing: gap),
+            CreateHabitsGroup(theme, habitsX, area.Top + margin, width: 320, height: 540, spacing: gap),
             new(
                 Id: "photo-group",
                 Left: area.Left + margin,
